@@ -73,7 +73,7 @@ export const mostrarChave = k => janela('Guarde sua chave de recuperação', h('
 
 function quadro(form) {
   root.className = ''; root.removeAttribute('data-tela'); document.title = 'Gaveta: finanças e investimentos';
-  root.replaceChildren(h('div', { class: 'acesso' }, h('aside', null, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Gaveta'), h('p', { class: 'frase' }, 'Veja para onde vai o dinheiro e se a carteira está no prumo do seu perfil.'), h('p', null, 'Seus dados são cifrados neste aparelho antes de serem gravados. Só a sua senha ou a sua chave de recuperação os abre.'), prumo({ risco: 2.2, teto: 3, perfil: 'Moderado', claro: true })), h('main', { class: 'quadro' }, form)));
+  root.replaceChildren(h('div', { class: 'acesso' }, h('aside', null, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Gaveta'), h('p', { class: 'frase' }, 'Veja para onde vai o dinheiro e guarde cada coisa no seu lugar.'), h('p', null, 'Seus dados são cifrados neste aparelho antes de serem gravados. Só a sua senha ou a sua chave de recuperação os abre.'), prumo({ risco: 2.2, teto: 3, perfil: 'Moderado', claro: true })), h('main', { class: 'quadro' }, form)));
 }
 function formulario(kids, botao, fn) {
   const err = h('div', { role: 'alert' }), b = h('button', { class: 'bt pri', style: { justifyContent: 'center' } }, botao);
