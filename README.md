@@ -6,11 +6,11 @@ Não usa bibliotecas externas nem etapa de compilação.
 
 ## Usar pelo navegador
 
-Endereço, depois de ativar o GitHub Pages: **https://victorheringer7-ui.github.io/PlayGround/**
+Endereço: **https://meuprumo.github.io/**
 
-Para ativar (uma vez só): no repositório, abra **Settings > Pages**, escolha **Deploy from a branch**, selecione o branch que contém a pasta `prumo` e a pasta **/ (root)**, e clique em **Save**. Não é preciso instalar nada.
+O GitHub Pages publica o ramo `main` deste repositório. O repositório precisa ser público (Settings > General > Change visibility) para o Pages funcionar no plano gratuito.
 
-Enquanto a nuvem não for ativada, cada conta existe só no navegador em que foi criada.
+As contas ficam na nuvem (Supabase). Com `js/config.js` vazio, o app volta ao modo local, em que cada conta existe só no navegador em que foi criada.
 
 Para desenvolver no computador, sirva a pasta com qualquer servidor estático, como `npm start`. Abrir o `index.html` com dois cliques não funciona.
 
