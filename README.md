@@ -1,12 +1,12 @@
-# Prumo
+# Gaveta
 
-Controle financeiro e de investimentos: importa extrato e carteira, separa os gastos por centro de custo, ajuda a planejar o mês (kakebo, 50/30/20, base zero, envelopes e seis potes), simula a quitação de dívidas, calcula o perfil do investidor e gera um relatório imprimível. "Prumo" é um nome provisório.
+Controle financeiro e de investimentos: importa extrato e carteira, separa os gastos por centro de custo, ajuda a planejar o mês (kakebo, 50/30/20, base zero, envelopes e seis potes), simula a quitação de dívidas, calcula o perfil do investidor e gera um relatório imprimível.
 
 Não usa bibliotecas externas nem etapa de compilação.
 
 ## Usar pelo navegador
 
-Endereço: **https://meuprumo.github.io/**
+Endereço: **https://minhagaveta.github.io/**
 
 O GitHub Pages publica o ramo `main` deste repositório. O repositório precisa ser público (Settings > General > Change visibility) para o Pages funcionar no plano gratuito.
 
@@ -16,7 +16,7 @@ Para desenvolver no computador, sirva a pasta com qualquer servidor estático, c
 
 ## Instalar no celular
 
-No Chrome do Android, abra o endereço do app, toque no menu (⋮) e em **Adicionar à tela inicial** ou **Instalar app**. O Prumo abre em tela cheia e funciona sem internet com a última versão baixada.
+No Chrome do Android, abra o endereço do app, toque no menu (⋮) e em **Adicionar à tela inicial** ou **Instalar app**. A Gaveta abre em tela cheia e funciona sem internet com a última versão baixada.
 
 ## Ativar contas na nuvem
 

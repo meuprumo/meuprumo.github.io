@@ -50,7 +50,7 @@ function editarConta(app, b) {
 function contas(app, t) {
   const s = app.state, vs = P.vencimentos(s.bills);
   const novo = h('button', { class: 'bt pri', onclick: () => editarConta(app) }, 'Nova conta');
-  if (!vs.length) return [cab(t), folha(null, h('div', { class: 'vazio' }, h('p', null, 'Cadastre as contas que vencem todo mês, como aluguel, luz e internet. O Prumo avisa na Visão geral quando estiverem perto de vencer.'), novo))];
+  if (!vs.length) return [cab(t), folha(null, h('div', { class: 'vazio' }, h('p', null, 'Cadastre as contas que vencem todo mês, como aluguel, luz e internet. A Gaveta avisa na Visão geral quando estiverem perto de vencer.'), novo))];
   const marca = v => { const b = v.bill; b.paid = b.paid.includes(v.ref) ? b.paid.filter(m => m !== v.ref) : [...b.paid, v.ref].sort(); app.salvar(); toast(b.paid.includes(v.ref) ? `${b.name} marcada como paga.` : 'Marcação desfeita.'); };
   const desmarca = b => { const ult = [...b.paid].sort().at(-1); if (!ult) return; b.paid = b.paid.filter(m => m !== ult); app.salvar(); toast('Marcação desfeita.'); };
   const atencao = vs.filter(v => v.estado === 'atrasada' || v.estado === 'hoje'), mes = vs.filter(v => v.estado !== 'paga' && v.due.slice(0, 7) === P.hojeLocal().slice(0, 7)).reduce((a, v) => a + v.bill.amount, 0);

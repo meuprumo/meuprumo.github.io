@@ -168,7 +168,7 @@ export function vencimentos(bills, hoje = hojeLocal()) {
 /** Link para criar o lembrete no Google Agenda (repete todo mês nas contas mensais). Só o nome da conta vai no link. */
 export function linkAgenda(b, due) {
   const d = due.replace(/-/g, ''), fim = hojeLocal(new Date(new Date(due + 'T12:00:00').getTime() + 864e5)).replace(/-/g, '');
-  const p = new URLSearchParams({ action: 'TEMPLATE', text: `Vence: ${b.name}`, dates: `${d}/${fim}`, details: 'Lembrete criado pelo Prumo.' });
+  const p = new URLSearchParams({ action: 'TEMPLATE', text: `Vence: ${b.name}`, dates: `${d}/${fim}`, details: 'Lembrete criado pela Gaveta.' });
   if (b.kind === 'mensal') p.set('recur', b.day > 28 ? 'RRULE:FREQ=MONTHLY;BYMONTHDAY=-1' : `RRULE:FREQ=MONTHLY;BYMONTHDAY=${b.day}`);
   return 'https://calendar.google.com/calendar/render?' + p;
 }

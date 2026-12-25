@@ -84,7 +84,7 @@ export async function sealBackup(password, state) {
   return { app: 'prumo', v: 2, exportedAt: new Date().toISOString(), enc: { kdf: { ...KDF, salt: b64(salt) }, iv: b64(iv), ct: b64(ct) } };
 }
 export async function openBackup(password, file) {
-  const e = file?.enc; if (!e?.kdf?.salt || !e.iv || !e.ct) throw new Error('Este arquivo não é uma cópia cifrada do Prumo.');
+  const e = file?.enc; if (!e?.kdf?.salt || !e.iv || !e.ct) throw new Error('Este arquivo não é uma cópia cifrada da Gaveta.');
   if (e.kdf.name !== KDF.name || !Number.isInteger(e.kdf.iterations) || e.kdf.iterations < 100000 || e.kdf.iterations > 5000000) throw new Error('Cópia em formato desconhecido.');
   const salt = unb64(e.kdf.salt), base = await crypto.subtle.importKey('raw', enc.encode(String(password).normalize('NFKC')), 'PBKDF2', false, ['deriveKey']);
   const key = await crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: e.kdf.iterations }, base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
@@ -96,7 +96,7 @@ export async function openBackup(password, file) {
 // É o mesmo conteúdo cifrado que o servidor guarda: abre com a senha da conta (a do dia da cópia) ou com a chave de recuperação.
 // Por isso dá para gravar sem pedir a senha a cada vez.
 export async function openVaultCopy(file, by) {
-  const c = file?.cofre; if (file?.app !== 'prumo' || file.kind !== 'cofre' || !c?.pwd || !c.rec || !c.data || typeof file.id !== 'string') throw new Error('Este arquivo não é uma cópia do Prumo.');
+  const c = file?.cofre; if (file?.app !== 'prumo' || file.kind !== 'cofre' || !c?.pwd || !c.rec || !c.data || typeof file.id !== 'string') throw new Error('Este arquivo não é uma cópia da Gaveta.');
   const chave = by.password != null ? { kek: (await deriveFromPassword(file.email, by.password)).kek } : { recovery: by.recovery };
   let r; try { r = await rewrap(c, file.id, chave); } catch { throw new Error(by.password != null ? 'A senha não abre esta cópia. Use a senha que a conta tinha no dia da cópia, ou a chave de recuperação.' : 'Chave de recuperação incorreta para esta cópia.'); }
   return openState(r.dek, file.id, c.data);

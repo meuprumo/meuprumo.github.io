@@ -1,7 +1,7 @@
 import { makeBackend } from './backend.js'; import { Session } from './session.js'; import { LOCK_MINUTES } from './config.js';
 import { h, svg, toast, campo, icone, prumo, janela, confirmar, some } from './ui.js'; import { TELAS } from './telas.js'; import { passoAPasso } from './planejar.js'; import * as Drive from './drive.js'; import { pendentes } from './dia.js'; import { summary, months } from './finance.js';
 
-if (top !== self) { document.documentElement.replaceChildren(); throw new Error('O Prumo não abre dentro de outra página.'); }
+if (top !== self) { document.documentElement.replaceChildren(); throw new Error('A Gaveta não abre dentro de outra página.'); }
 const root = document.getElementById('app'), backend = makeBackend();
 let s = null, status = '', timer, retry;
 export const app = { get state() { return s.state; }, get session() { return s; }, mes: '', filtro: '', periodo: '', params: {}, ir(t, p = {}) { app.params = p; if (location.hash === '#' + t) tela(); else location.hash = t; }, salvar() { s.save(); tela(); }, tela, sair };
@@ -26,12 +26,12 @@ function tela() {
   const ms = months(s.state); if (!ms.includes(app.mes)) app.mes = ms.at(-1) || '';
   const rev = summary(s.state, '').review, venc = pendentes(s.state).length, focus = document.activeElement?.id, y = scrollY, same = root.dataset.tela === id;
   const espaco = s.groups.length > 0 && h('label', { class: 'espaco' }, h('span', null, 'Finanças'), h('select', { id: 'espaco', value: s.active, onchange: e => trocaEspaco(e.target.value) }, h('option', { value: '' }, 'Pessoal'), s.groups.map(g => h('option', { value: g.id }, g.name))));
-  const lado = h('nav', { class: 'lado', id: 'menu', 'aria-label': 'Menu principal' }, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Prumo'), espaco,
+  const lado = h('nav', { class: 'lado', id: 'menu', 'aria-label': 'Menu principal' }, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Gaveta'), espaco,
     GRUPOS.map(([g, it]) => h('div', { class: 'grupo' }, h('h2', null, g), it.map(([k, n, ic]) => h('a', { href: '#' + k, 'aria-current': k === id && 'page', onclick: () => { app.params = {}; root.classList.remove('aberto'); if (k === id) tela(); } }, icone(ic), n, k === 'lancamentos' && rev > 0 && h('span', { class: 'selo', title: 'Lançamentos para revisar' }, rev, h('span', { class: 'vh' }, ' para revisar')), k === 'contas' && venc > 0 && h('span', { class: 'selo', title: 'Contas atrasadas ou que vencem hoje' }, venc, h('span', { class: 'vh' }, ' contas para pagar')))))),
     h('footer', null, seletorTema(), h('span', null, s.email), h('span', { id: 'status' }, status), h('button', { onclick: () => sairPedido() }, backend.remote ? 'Sair' : 'Trancar')));
   const [titulo, fn] = TELAS[id], main = h('main', { tabindex: -1 }); main.append(...[fn(app, titulo)].flat());
-  root.replaceChildren(h('div', { class: 'topo' }, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Prumo'), s.active && h('span', { class: 'espaco-topo' }, s.spaceName), h('button', { 'aria-controls': 'menu', onclick: () => root.classList.toggle('aberto') }, 'Menu')), h('div', { class: 'veu', onclick: () => root.classList.remove('aberto') }), h('div', { class: 'casca' }, lado, main));
-  root.dataset.tela = id; document.title = `${titulo} | Prumo`; scrollTo(0, same ? y : 0);
+  root.replaceChildren(h('div', { class: 'topo' }, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Gaveta'), s.active && h('span', { class: 'espaco-topo' }, s.spaceName), h('button', { 'aria-controls': 'menu', onclick: () => root.classList.toggle('aberto') }, 'Menu')), h('div', { class: 'veu', onclick: () => root.classList.remove('aberto') }), h('div', { class: 'casca' }, lado, main));
+  root.dataset.tela = id; document.title = `${titulo} | Gaveta`; scrollTo(0, same ? y : 0);
   if (same && focus) document.getElementById(focus)?.focus({ preventScroll: true });
 }
 /** Troca entre as finanças pessoais e as de um grupo compartilhado. */
@@ -72,8 +72,8 @@ const iguais = f => { if (f.get('nova') !== f.get('repete')) throw new Error('As
 export const mostrarChave = k => janela('Guarde sua chave de recuperação', h('div', { class: 'pilha' }, h('p', null, 'Ela é a única forma de abrir seus dados se você esquecer a senha. Não será mostrada de novo e não temos cópia.'), h('div', { class: 'chave' }, k), h('button', { type: 'button', class: 'bt', onclick: async () => { try { await navigator.clipboard.writeText(k); toast('Chave copiada.'); } catch { toast('Não consegui copiar. Selecione e copie a chave.', true); } } }, 'Copiar chave'), h('label', { class: 'marca-linha' }, h('input', { type: 'checkbox', required: true }), 'Guardei a chave em local seguro, fora deste aparelho')), { ok: 'Continuar', cancelar: null });
 
 function quadro(form) {
-  root.className = ''; root.removeAttribute('data-tela'); document.title = 'Prumo: finanças e investimentos';
-  root.replaceChildren(h('div', { class: 'acesso' }, h('aside', null, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Prumo'), h('p', { class: 'frase' }, 'Veja para onde vai o dinheiro e se a carteira está no prumo do seu perfil.'), h('p', null, 'Seus dados são cifrados neste aparelho antes de serem gravados. Só a sua senha ou a sua chave de recuperação os abre.'), prumo({ risco: 2.2, teto: 3, perfil: 'Moderado', claro: true })), h('main', { class: 'quadro' }, form)));
+  root.className = ''; root.removeAttribute('data-tela'); document.title = 'Gaveta: finanças e investimentos';
+  root.replaceChildren(h('div', { class: 'acesso' }, h('aside', null, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Gaveta'), h('p', { class: 'frase' }, 'Veja para onde vai o dinheiro e se a carteira está no prumo do seu perfil.'), h('p', null, 'Seus dados são cifrados neste aparelho antes de serem gravados. Só a sua senha ou a sua chave de recuperação os abre.'), prumo({ risco: 2.2, teto: 3, perfil: 'Moderado', claro: true })), h('main', { class: 'quadro' }, form)));
 }
 function formulario(kids, botao, fn) {
   const err = h('div', { role: 'alert' }), b = h('button', { class: 'bt pri', style: { justifyContent: 'center' } }, botao);

@@ -3,7 +3,7 @@
 // O arquivo é o cofre como está no servidor, já cifrado no aparelho: o Google não consegue ler nada.
 import { GOOGLE_CLIENT_ID } from './config.js';
 
-const API = 'https://www.googleapis.com', ESCOPO = 'https://www.googleapis.com/auth/drive.file', NOME = 'Prumo - cópia cifrada.json', RETORNO = 'prumo-drive-retorno';
+const API = 'https://www.googleapis.com', ESCOPO = 'https://www.googleapis.com/auth/drive.file', NOME = 'Gaveta - cópia cifrada.json', RETORNO = 'prumo-drive-retorno';
 let token = '', expira = 0, arquivo = '', timer = 0;
 const ls = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* sem armazenamento */ } }, del: k => { try { localStorage.removeItem(k); } catch { /* idem */ } } };
 
@@ -20,7 +20,7 @@ export function pedirAcesso(email) {
     u.search = new URLSearchParams({ client_id: GOOGLE_CLIENT_ID, redirect_uri: new URL('drive-retorno.html', location.href).href, response_type: 'token', scope: ESCOPO, state, include_granted_scopes: 'true', ...(email && { login_hint: email }) });
     ls.del(RETORNO);
     const w = open(u.href, 'prumo-drive', 'popup,width=480,height=680');
-    if (!w) return falha(new Error('O navegador bloqueou a janela do Google. Permita janelas do Prumo e tente de novo.'));
+    if (!w) return falha(new Error('O navegador bloqueou a janela do Google. Permita janelas da Gaveta e tente de novo.'));
     let feito = false;
     const fim = m => {
       if (feito || m?.tipo !== 'prumo-drive' || m.state !== state) return;
@@ -56,7 +56,7 @@ export async function enviarCopia(copia) {
   let id = arquivo || (await acha(tag))?.id || '';
   if (id) { const r = await api(`/upload/drive/v3/files/${encodeURIComponent(id)}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: corpo }); if (r.status === 404) id = ''; else if (!r.ok) throw new Error(`O Google Drive recusou a cópia (erro ${r.status}).`); }
   if (!id) {
-    const b = 'prumo' + crypto.randomUUID().replace(/-/g, ''), meta = { name: NOME, mimeType: 'application/json', description: 'Cópia cifrada do Prumo. Abre com a senha da conta ou com a chave de recuperação.', appProperties: { prumo: tag } };
+    const b = 'prumo' + crypto.randomUUID().replace(/-/g, ''), meta = { name: NOME, mimeType: 'application/json', description: 'Cópia cifrada da Gaveta. Abre com a senha da conta ou com a chave de recuperação.', appProperties: { prumo: tag } };
     const r = await api('/upload/drive/v3/files?uploadType=multipart&fields=id', { method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` }, body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${corpo}\r\n--${b}--` });
     if (!r.ok) throw new Error(`O Google Drive recusou a cópia (erro ${r.status}).`);
     id = (await r.json()).id;
@@ -65,7 +65,7 @@ export async function enviarCopia(copia) {
 }
 export async function baixarCopia(email) {
   if (!temAcesso()) throw new Error('Libere o acesso ao Google Drive primeiro.');
-  const f = await acha(await marca(email)); if (!f) throw new Error('Não achei nenhuma cópia do Prumo desta conta no seu Google Drive.');
+  const f = await acha(await marca(email)); if (!f) throw new Error('Não achei nenhuma cópia da Gaveta desta conta no seu Google Drive.');
   const r = await api(`/drive/v3/files/${encodeURIComponent(f.id)}?alt=media`); if (!r.ok) throw new Error('Não consegui baixar a cópia do Google Drive.');
   return r.json();
 }

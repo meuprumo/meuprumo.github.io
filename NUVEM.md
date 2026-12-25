@@ -13,12 +13,12 @@ O código já está pronto. Faltam só os passos abaixo, que precisam ser feitos
 ## 2. Criar a tabela do cofre
 
 1. No menu da esquerda, abra **SQL Editor** e clique em **New query**.
-2. Copie todo o conteúdo do arquivo `prumo/supabase/schema.sql` deste repositório, cole na tela e clique em **Run**. Deve aparecer "Success. No rows returned". Esse arquivo cria o cofre de cada pessoa e as tabelas dos grupos compartilhados, com as regras de acesso.
+2. Copie todo o conteúdo do arquivo `supabase/schema.sql` deste repositório, cole na tela e clique em **Run**. Deve aparecer "Success. No rows returned". Esse arquivo cria o cofre de cada pessoa e as tabelas dos grupos compartilhados, com as regras de acesso.
 
 ## 3. Informar o endereço do app
 
 1. Abra **Authentication > URL Configuration**.
-2. Em **Site URL**, coloque o endereço onde o app está publicado, com a barra no final. O endereço é `https://meuprumo.github.io/`.
+2. Em **Site URL**, coloque o endereço onde o app está publicado, com a barra no final. O endereço é `https://minhagaveta.github.io/`.
 3. Em **Redirect URLs**, clique em **Add URL** e coloque o mesmo endereço. Salve. Se o app tiver dois endereços durante a mudança, cadastre os dois.
 
 Esse endereço é para onde vão os links de confirmação de e-mail e de "Esqueci a senha".
@@ -32,7 +32,7 @@ Abra **Project Settings > API Keys** (ou o botão **Connect** no topo do projeto
 
 Essas duas informações são públicas por natureza e podem ser enviadas no chat. **Nunca envie nem use a chave `secret` ou `service_role`**: ela dá acesso total ao banco.
 
-Mande as duas para o Claude, que coloca no arquivo `prumo/js/config.js`.
+Mande as duas para o Claude, que coloca no arquivo `js/config.js`.
 
 ## 5. Antes de trocar: leve os seus dados
 

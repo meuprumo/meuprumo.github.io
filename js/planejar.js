@@ -117,7 +117,7 @@ function exemplo(app, chave) {
 /** "Como funciona": abas com a ideia, um exemplo com os seus números, o passo a passo no app e um pouco de história. */
 export function comoFunciona(app, chave, { usar } = {}) {
   const c = COMO[chave], nome = P.METODOS[chave]?.nome || { dividas: 'Bola de neve e avalanche', semanas: 'Desafio das 52 semanas' }[chave];
-  const abas = [['ideia', 'A ideia'], ['exemplo', 'Exemplo'], ['app', 'No Prumo'], ['historia', 'História']];
+  const abas = [['ideia', 'A ideia'], ['exemplo', 'Exemplo'], ['app', 'Na Gaveta'], ['historia', 'História']];
   const corpo = h('div', { class: 'aba-corpo' }), botoes = [];
   const mostra = k => {
     botoes.forEach(b => b.setAttribute('aria-selected', String(b.dataset.k === k)));
@@ -354,7 +354,7 @@ const AJUDA = [
   ['Ferramentas', ['O simulador de dívidas compara a bola de neve com a avalanche.', 'O desafio das 52 semanas acompanha a sua reserva semana a semana.']],
   ['Carteira e perfil do investidor', ['Importe o relatório de Posição da B3 ou cadastre os investimentos à mão.', 'Responda as 9 perguntas do perfil para ver se a carteira está no prumo do seu perfil.', 'O Relatório junta tudo e pode ser salvo em PDF.']],
   ['Finanças compartilhadas', ['Em Segurança e dados, crie um grupo, como Casa, e convide outra pessoa com um código.', 'O grupo tem lançamentos, plano e carteira próprios. Troque entre Pessoal e o grupo no alto do menu.']],
-  ['Segurança e celular', ['Seus dados são cifrados neste aparelho antes de serem gravados. Nem quem administra o app consegue lê-los.', 'Guarde a chave de recuperação e baixe uma cópia cifrada de vez em quando.', 'No Chrome do Android, toque em ⋮ e em Instalar app para ter o Prumo na tela inicial.']],
+  ['Segurança e celular', ['Seus dados são cifrados neste aparelho antes de serem gravados. Nem quem administra o app consegue lê-los.', 'Guarde a chave de recuperação e baixe uma cópia cifrada de vez em quando.', 'No Chrome do Android, toque em ⋮ e em Instalar app para ter a Gaveta na tela inicial.']],
 ];
 function ajuda(app, t) {
   return [cab(t, h('button', { class: 'bt pri', onclick: () => passoAPasso(true) }, 'Ver o passo a passo')), h('div', { class: 'pilha', style: { maxWidth: '760px' } },
@@ -365,7 +365,7 @@ function ajuda(app, t) {
 
 /* ---------- Passo a passo do primeiro acesso ---------- */
 const TOUR = [
-  ['Bem-vindo ao Prumo', 'O fio de prumo mostra se a parede está reta. O Prumo mostra se as suas finanças estão no rumo certo.', 'logo'],
+  ['Bem-vindo à Gaveta', 'Cada coisa no seu lugar: os gastos, o plano do mês e a reserva guardada. A Gaveta organiza o dinheiro como uma boa gaveta organiza a casa.', 'logo'],
   ['Traga os seus dados', 'Importe o extrato e a fatura do cartão, ou lance falando. Os gastos se separam sozinhos por centro de custo, e você corrige o que precisar.', 'importar'],
   ['Planeje o mês', 'Escolha um método, como o kakebo ou o 50/30/20, e acompanhe semana a semana quanto ainda cabe.', 'plano'],
   ['Contas e ferramentas', 'Receba aviso das contas que vencem, simule a quitação das dívidas e acompanhe o desafio das 52 semanas.', 'sino'],
@@ -375,7 +375,7 @@ const TOUR_KEY = 'prumo-passo-a-passo-1';
 export function passoAPasso(forcar) {
   try { if (!forcar && localStorage.getItem(TOUR_KEY)) return; localStorage.setItem(TOUR_KEY, '1'); } catch { if (!forcar) return; }
   let i = 0; const corpo = h('div', { class: 'tour-corpo', 'aria-live': 'polite' }), pontos = h('div', { class: 'pontos', 'aria-hidden': 'true' }), voltar = h('button', { type: 'button', class: 'bt txt' }, 'Voltar'), prox = h('button', { type: 'button', class: 'bt pri' }, 'Próximo');
-  const d = h('dialog', { class: 'tour', 'aria-label': 'Passo a passo do Prumo' }, h('button', { type: 'button', class: 'bt txt pular', onclick: () => d.close() }, 'Pular'), corpo, pontos, h('div', { class: 'linha' }, voltar, h('span', { class: 'empurra' }), prox));
+  const d = h('dialog', { class: 'tour', 'aria-label': 'Passo a passo da Gaveta' }, h('button', { type: 'button', class: 'bt txt pular', onclick: () => d.close() }, 'Pular'), corpo, pontos, h('div', { class: 'linha' }, voltar, h('span', { class: 'empurra' }), prox));
   const mostra = () => {
     const [t, txt, ic] = TOUR[i];
     corpo.replaceChildren(h('div', { class: 'tour-fig' }, ic === 'logo' ? h('img', { src: 'icon.svg', alt: '' }) : icone(ic)), h('h2', null, t), h('p', null, txt), h('p', { class: 'mudo peq' }, `Passo ${i + 1} de ${TOUR.length}`));
@@ -391,10 +391,10 @@ export function passoAPasso(forcar) {
 function sobre(app, t) {
   return [cab(t), h('div', { class: 'pilha', style: { maxWidth: '720px' } },
     h('section', { class: 'folha pilha sobre' }, h('img', { src: 'icon.svg', alt: '', width: 72, height: 72 }),
-      h('p', { class: 'frase' }, 'Para ver se as finanças estão no prumo.'),
-      h('p', null, 'O fio de prumo é a ferramenta mais simples da obra: um peso pendurado num fio, que mostra se a parede está reta. O Prumo faz o mesmo com o dinheiro. Junta extrato, fatura e investimentos, separa os gastos, ajuda a planejar o mês e compara a carteira com o seu perfil de investidor.'),
-      h('p', null, 'Ele nasceu como um projeto pessoal e foi aberto para mais pessoas, com contas separadas e a opção de dividir as finanças da casa. Os dados são cifrados no aparelho antes de saírem dele, e ninguém além de você consegue lê-los.'),
-      h('p', { class: 'mudo peq' }, 'O Prumo é educacional. Ele não recomenda investimentos e não substitui um profissional certificado.'))),
+      h('p', { class: 'frase' }, 'Cada coisa no seu lugar.'),
+      h('p', null, 'É na gaveta que a gente guarda as contas, os recibos e aquela reserva do mês. A Gaveta faz o mesmo com o dinheiro: junta extrato, fatura e investimentos, separa os gastos, ajuda a planejar o mês e compara a carteira com o seu perfil de investidor.'),
+      h('p', null, 'Ela nasceu como um projeto pessoal e foi aberto para mais pessoas, com contas separadas e a opção de dividir as finanças da casa. Os dados são cifrados no aparelho antes de saírem dele, e ninguém além de você consegue lê-los.'),
+      h('p', { class: 'mudo peq' }, 'A Gaveta é educacional. Ele não recomenda investimentos e não substitui um profissional certificado.'))),
   ];
 }
 
