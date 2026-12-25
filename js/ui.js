@@ -22,7 +22,24 @@ export const dia = iso => iso ? iso.split('-').reverse().join('/') : '';
 export const mesNome = ym => { const s = new Date(ym + '-15T12:00:00').toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return s[0].toUpperCase() + s.slice(1); };
 export const plural = (n, um, varios) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
 
-let tt; export function toast(msg, erro) { const t = document.getElementById('toast'); t.className = erro ? 'erro' : ''; t.textContent = msg; clearTimeout(tt); tt = setTimeout(() => { t.textContent = ''; }, erro ? 8000 : 4500); }
+/** Aviso no rodapé. `acao` ({ rotulo, fn }) põe um botão no aviso, como Desfazer, e deixa o aviso mais tempo na tela. */
+let tt; export function toast(msg, erro, acao) {
+  const t = document.getElementById('toast'); t.className = erro ? 'erro' : ''; t.replaceChildren(h('span', null, msg));
+  if (acao) t.append(h('button', { type: 'button', onclick: () => { clearTimeout(tt); t.replaceChildren(); acao.fn(); } }, acao.rotulo));
+  clearTimeout(tt); tt = setTimeout(() => t.replaceChildren(), acao ? 7000 : erro ? 8000 : 4500);
+}
+/** Vibração curta para confirmar um toque (só onde o celular deixa). */
+export const vibra = (ms = 12) => { try { navigator.vibrate?.(ms); } catch {} };
+/** Gesto de arrastar na horizontal sem atrapalhar a rolagem. `mexe(dx)` acompanha o dedo; `solta(dx)` decide no fim. Só vale para toque. */
+export function arrastar(el, { mexe, solta, ignora = 'input,select,textarea' }) {
+  let x0 = null, y0 = 0, dx = 0, hor = null;
+  el.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch' || e.target.closest(ignora)) return; x0 = e.clientX; y0 = e.clientY; dx = 0; hor = null; });
+  el.addEventListener('pointermove', e => { if (x0 == null) return; const mx = e.clientX - x0, my = e.clientY - y0; if (hor == null && Math.abs(mx) + Math.abs(my) > 10) hor = Math.abs(mx) > Math.abs(my) * 1.3; if (hor) { dx = mx; mexe?.(dx, e); } else if (hor === false) x0 = null; });
+  const fim = cancelou => { if (x0 == null) return; x0 = null; if (hor) { el.dataset.arrastou = '1'; setTimeout(() => delete el.dataset.arrastou, 350); solta(cancelou ? 0 : dx); } };
+  el.addEventListener('pointerup', () => fim(false)); el.addEventListener('pointercancel', () => fim(true));
+  el.addEventListener('click', e => { if (el.dataset.arrastou) { e.preventDefault(); e.stopPropagation(); } }, true);
+  return el;
+}
 let nd = 0; export const campo = (rotulo, el, dica) => { const id = dica && 'dica' + ++nd; if (id) el.setAttribute('aria-describedby', id); return h('div', { class: 'campo' }, h('label', null, h('span', null, rotulo), el), dica && h('small', { class: 'mudo peq', id }, dica)); };
 
 /** Janela com formulário. `onOk` pode lançar erro: a mensagem aparece na própria janela. */
@@ -41,7 +58,7 @@ export function janela(titulo, corpo, { ok = 'Salvar', perigo, onOk, cancelar = 
 export const confirmar = (t, texto, ok, perigo = true) => janela(t, h('p', null, texto), { ok, perigo });
 export function baixar(nome, texto, tipo) { const u = URL.createObjectURL(new Blob([texto], { type: tipo })), a = h('a', { href: u, download: nome }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 
-const P = { painel: 'M3 13h6V3H3zM11 17h6V9h-6zM3 17h6v-2H3zM11 7h6V3h-6z', relatorio: 'M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 14h5', lista: 'M3 5h14M3 10h14M3 15h14', importar: 'M10 3v9M6 8.500l4 4 4-4M3 16h14', centros: 'M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z', carteira: 'M3 6h14v11H3zM7 6V3h6v3M3 11h14', perfil: 'M4 4h12M10 4v6M7 10h6v2l-3 6-3-6z', cadeado: 'M4 9h12v8H4zM6.500 9V6.500a3.500 3.500 0 0 1 7 0V9', plano: 'M3 5h14v12H3zM3 9h14M7 3v4M13 3v4M6 12h2M9 12h2M12 12h2M6 15h2', ferramentas: 'M12.500 3.500a3.500 3.500 0 0 0-3.300 4.700L3.500 13.900a1.500 1.500 0 0 0 2.100 2.100l5.700-5.700a3.500 3.500 0 0 0 4.700-3.300l-2 2-2-.5-.5-2z', ajuda: 'M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM7.800 7.500a2.300 2.300 0 0 1 4.400 1c0 1.500-2.200 1.800-2.200 3.300M10 14.300v.2', sobre: 'M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM10 9v5M10 6.200v.2', tema: 'M10 3a7 7 0 1 0 7 7 5.500 5.500 0 0 1-7-7z', mic: 'M10 2.500a2.500 2.500 0 0 1 2.500 2.500v5a2.500 2.500 0 0 1-5 0V5A2.500 2.500 0 0 1 10 2.500zM5 9.500a5 5 0 0 0 10 0M10 14.500V17.500M7 17.500h6', sino: 'M5 14V9a5 5 0 0 1 10 0v5l1.500 2h-13zM8.300 17.500a1.800 1.800 0 0 0 3.400 0', entrada: 'M15 5L5 15M5 8v7h7', saida: 'M5 15L15 5M8 5h7v7' };
+const P = { painel: 'M3 13h6V3H3zM11 17h6V9h-6zM3 17h6v-2H3zM11 7h6V3h-6z', relatorio: 'M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 14h5', lista: 'M3 5h14M3 10h14M3 15h14', importar: 'M10 3v9M6 8.500l4 4 4-4M3 16h14', centros: 'M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z', carteira: 'M3 6h14v11H3zM7 6V3h6v3M3 11h14', perfil: 'M4 4h12M10 4v6M7 10h6v2l-3 6-3-6z', cadeado: 'M4 9h12v8H4zM6.500 9V6.500a3.500 3.500 0 0 1 7 0V9', plano: 'M3 5h14v12H3zM3 9h14M7 3v4M13 3v4M6 12h2M9 12h2M12 12h2M6 15h2', ferramentas: 'M12.500 3.500a3.500 3.500 0 0 0-3.300 4.700L3.500 13.900a1.500 1.500 0 0 0 2.100 2.100l5.700-5.700a3.500 3.500 0 0 0 4.700-3.300l-2 2-2-.5-.5-2z', ajuda: 'M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM7.800 7.500a2.300 2.300 0 0 1 4.400 1c0 1.500-2.200 1.800-2.200 3.300M10 14.300v.2', sobre: 'M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM10 9v5M10 6.200v.2', tema: 'M10 3a7 7 0 1 0 7 7 5.500 5.500 0 0 1-7-7z', mic: 'M10 2.500a2.500 2.500 0 0 1 2.500 2.500v5a2.500 2.500 0 0 1-5 0V5A2.500 2.500 0 0 1 10 2.500zM5 9.500a5 5 0 0 0 10 0M10 14.500V17.500M7 17.500h6', sino: 'M5 14V9a5 5 0 0 1 10 0v5l1.500 2h-13zM8.300 17.500a1.800 1.800 0 0 0 3.400 0', entrada: 'M15 5L5 15M5 8v7h7', saida: 'M5 15L15 5M8 5h7v7', inicio: 'M3 9.500L10 3.500l7 6V17h-4.500v-4.500h-5V17H3z', mais: 'M4.500 10h.01M10 10h.01M15.500 10h.01', somar: 'M10 4v12M4 10h12' };
 export const icone = n => svg('svg', { viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'aria-hidden': 'true' }, svg('path', { d: P[n] }));
 
 /* ---------- Gráficos ---------- */

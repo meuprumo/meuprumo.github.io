@@ -1,12 +1,28 @@
 import { makeBackend } from './backend.js'; import { Session } from './session.js'; import { LOCK_MINUTES } from './config.js';
-import { h, svg, toast, campo, icone, medidor, janela, confirmar, some } from './ui.js'; import { TELAS } from './telas.js'; import { passoAPasso } from './planejar.js'; import * as Drive from './drive.js'; import { pendentes } from './dia.js'; import { summary, months } from './finance.js';
+import { h, svg, toast, campo, icone, medidor, janela, confirmar, some, vibra } from './ui.js'; import { TELAS, novoTx } from './telas.js'; import { botoesAtalho } from './dia.js'; import { passoAPasso } from './planejar.js'; import * as Drive from './drive.js'; import { pendentes } from './dia.js'; import { summary, months } from './finance.js';
 
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error('A Gaveta não abre dentro de outra página.'); }
 const root = document.getElementById('app'), backend = makeBackend();
-let s = null, status = '', timer, retry;
-export const app = { get state() { return s.state; }, get session() { return s; }, mes: '', filtro: '', periodo: '', params: {}, ir(t, p = {}) { app.params = p; if (location.hash === '#' + t) tela(); else location.hash = t; }, salvar() { s.save(); tela(); }, tela, sair };
+let s = null, status = '', timer, retry, voltando = false; const rolagem = {};
+export const app = { get state() { return s.state; }, get session() { return s; }, mes: '', filtro: '', periodo: '', params: {}, ir(t, p = {}) { app.params = p; voltando = false; if (location.hash === '#' + t) tela(); else location.hash = t; }, salvar() { s.save(); tela(); }, tela, sair };
 
 const GRUPOS = [['Acompanhar', [['visao', 'Visão geral', 'painel'], ['relatorio', 'Relatório', 'relatorio']]], ['Planejar', [['plano', 'Planejamento do mês', 'plano'], ['ferramentas', 'Ferramentas', 'ferramentas']]], ['Dinheiro', [['lancamentos', 'Lançamentos', 'lista'], ['contas', 'Contas a vencer', 'sino'], ['importar', 'Importar arquivos', 'importar'], ['centros', 'Centros de custo', 'centros']]], ['Investimentos', [['carteira', 'Carteira', 'carteira'], ['perfil', 'Perfil do investidor', 'perfil']]], ['Conta e ajuda', [['conta', 'Segurança e dados', 'cadeado'], ['ajuda', 'Como usar', 'ajuda'], ['sobre', 'Sobre', 'sobre']]]];
+
+/* ---------- Barra de baixo (celular): as telas mais usadas a um toque, o botão + e o resto em Mais. ---------- */
+const BASE = [['visao', 'Início', 'inicio'], ['lancamentos', 'Lançamentos', 'lista'], ['+'], ['plano', 'Planejar', 'plano']];
+/** Menu lateral: abrir entra no histórico, para o voltar do Android fechar o menu antes de sair da tela. */
+const menuAberto = () => root.classList.contains('aberto');
+function abreMenu() { if (menuAberto()) return; root.classList.add('aberto'); history.pushState({ menu: 1 }, ''); document.querySelector('#menu a[aria-current]')?.focus({ preventScroll: true }); }
+function fechaMenu() { if (!menuAberto()) return; root.classList.remove('aberto'); if (history.state?.menu) history.back(); }
+/** Folha que sobe de baixo com os atalhos de lançar. É um dialog: o voltar do Android também a fecha. */
+function lancar() {
+  vibra(8);
+  const d = h('dialog', { class: 'folha-baixo', 'aria-label': 'Lançar' }, h('h2', null, 'O que você quer lançar?'), h('div', { class: 'atalhos grade-atalhos' }, botoesAtalho(app, novoTx, () => d.close())), h('button', { type: 'button', class: 'bt txt', onclick: () => d.close() }, 'Fechar'));
+  d.addEventListener('click', e => { if (e.target === d) d.close(); }); d.addEventListener('close', () => d.remove());
+  document.body.append(d); d.showModal();
+}
+const statusClasse = () => status === 'Salvando…' ? 'salvando' : status === 'Não foi salvo' ? 'erro' : '';
+function mostraStatus() { const el = document.getElementById('status'); if (el) el.textContent = status; const t = document.getElementById('status-topo'); if (t) { t.className = 'status-topo ' + statusClasse(); t.lastChild.textContent = status === 'Salvando…' ? 'Salvando…' : status === 'Não foi salvo' ? 'Não salvo' : 'Salvo'; } }
 
 /* ---------- Aparência: automático (segue o celular), claro ou escuro. Fica só neste aparelho. ---------- */
 const TEMAS = { auto: 'Automático', claro: 'Claro', escuro: 'Escuro' };
@@ -24,19 +40,25 @@ function tela() {
   some();
   let id = location.hash.slice(1); if (!TELAS[id]) id = 'visao';
   const ms = months(s.state); if (!ms.includes(app.mes)) app.mes = ms.at(-1) || '';
-  const rev = summary(s.state, '').review, venc = pendentes(s.state).length, focus = document.activeElement?.id, y = scrollY, same = root.dataset.tela === id;
+  const rev = summary(s.state, '').review, venc = pendentes(s.state).length, focus = document.activeElement?.id, y = scrollY, same = root.dataset.tela === id, antes = root.dataset.tela;
+  if (antes && !same) rolagem[antes] = y;
   const espaco = s.groups.length > 0 && h('label', { class: 'espaco' }, h('span', null, 'Finanças'), h('select', { id: 'espaco', value: s.active, onchange: e => trocaEspaco(e.target.value) }, h('option', { value: '' }, 'Pessoal'), s.groups.map(g => h('option', { value: g.id }, g.name))));
   const lado = h('nav', { class: 'lado', id: 'menu', 'aria-label': 'Menu principal' }, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Gaveta'), espaco,
-    GRUPOS.map(([g, it]) => h('div', { class: 'grupo' }, h('h2', null, g), it.map(([k, n, ic]) => h('a', { href: '#' + k, 'aria-current': k === id && 'page', onclick: () => { app.params = {}; root.classList.remove('aberto'); if (k === id) tela(); } }, icone(ic), n, k === 'lancamentos' && rev > 0 && h('span', { class: 'selo', title: 'Lançamentos para revisar' }, rev, h('span', { class: 'vh' }, ' para revisar')), k === 'contas' && venc > 0 && h('span', { class: 'selo', title: 'Contas atrasadas ou que vencem hoje' }, venc, h('span', { class: 'vh' }, ' contas para pagar')))))),
+    GRUPOS.map(([g, it]) => h('div', { class: 'grupo' }, h('h2', null, g), it.map(([k, n, ic]) => h('a', { href: '#' + k, 'aria-current': k === id && 'page', onclick: e => { app.params = {}; voltando = false; if (history.state?.menu) { e.preventDefault(); root.classList.remove('aberto'); history.replaceState(null, '', '#' + k); tela(); } else { root.classList.remove('aberto'); if (k === id) tela(); } } }, icone(ic), n, k === 'lancamentos' && rev > 0 && h('span', { class: 'selo', title: 'Lançamentos para revisar' }, rev, h('span', { class: 'vh' }, ' para revisar')), k === 'contas' && venc > 0 && h('span', { class: 'selo', title: 'Contas atrasadas ou que vencem hoje' }, venc, h('span', { class: 'vh' }, ' contas para pagar')))))),
     h('footer', null, seletorTema(), h('span', null, s.email), h('span', { id: 'status' }, status), h('button', { onclick: () => sairPedido() }, backend.remote ? 'Sair' : 'Trancar')));
-  const [titulo, fn] = TELAS[id], main = h('main', { tabindex: -1 }); main.append(...[fn(app, titulo)].flat());
-  root.replaceChildren(h('div', { class: 'topo' }, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Gaveta'), s.active && h('span', { class: 'espaco-topo' }, s.spaceName), h('button', { 'aria-controls': 'menu', onclick: () => root.classList.toggle('aberto') }, 'Menu')), h('div', { class: 'veu', onclick: () => root.classList.remove('aberto') }), h('div', { class: 'casca' }, lado, main));
-  root.dataset.tela = id; document.title = `${titulo} | Gaveta`; scrollTo(0, same ? y : 0);
+  const [titulo, fn] = TELAS[id], main = h('main', { tabindex: -1, class: same ? '' : 'entra' }); main.append(...[fn(app, titulo)].flat());
+  const naBase = BASE.some(([k]) => k === id), alerta = k => (k === 'lancamentos' && rev) || 0;
+  const base = h('nav', { class: 'base nao-print', 'aria-label': 'Navegação rápida' }, BASE.map(([k, n, ic]) => k === '+' ? h('button', { type: 'button', class: 'lancar', 'aria-label': 'Lançar: entrada, saída, falar ou importar', onclick: lancar }, icone('somar'))
+    : h('a', { href: '#' + k, 'aria-current': k === id && 'page', onclick: () => { app.params = {}; voltando = false; vibra(6); if (k === id) { scrollTo({ top: 0, behavior: 'smooth' }); } } }, icone(ic), h('span', null, n), alerta(k) > 0 && h('b', { class: 'ponto' }, h('span', { class: 'vh' }, `, ${alerta(k)} para revisar`)))),
+    h('button', { type: 'button', 'aria-controls': 'menu', 'aria-current': !naBase && 'page', onclick: () => { vibra(6); abreMenu(); } }, icone('mais'), h('span', null, 'Mais'), venc > 0 && h('b', { class: 'ponto' }, h('span', { class: 'vh' }, `, ${venc} contas para pagar`))));
+  const chip = h('span', { id: 'status-topo', class: 'status-topo ' + statusClasse(), role: 'status' }, h('i', { 'aria-hidden': 'true' }), h('span', null, status === 'Salvando…' ? 'Salvando…' : status === 'Não foi salvo' ? 'Não salvo' : 'Salvo'));
+  root.replaceChildren(h('div', { class: 'topo' }, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Gaveta'), s.active && h('span', { class: 'espaco-topo' }, s.spaceName), chip), h('div', { class: 'veu', onclick: fechaMenu }), h('div', { class: 'casca' }, lado, main), base);
+  root.dataset.tela = id; document.title = `${titulo} | Gaveta`; scrollTo(0, same ? y : voltando ? rolagem[id] || 0 : 0); voltando = false;
   if (same && focus) document.getElementById(focus)?.focus({ preventScroll: true });
 }
 /** Troca entre as finanças pessoais e as de um grupo compartilhado. */
 async function trocaEspaco(id) {
-  try { await s.switchTo(id); app.mes = app.filtro = app.periodo = ''; app.params = {}; root.classList.remove('aberto'); tela(); toast(`Você está em: ${s.spaceName}.`); }
+  try { await s.switchTo(id); app.mes = app.filtro = app.periodo = ''; app.params = {}; root.classList.remove('aberto'); if (history.state?.menu) history.replaceState(null, ''); tela(); toast(`Você está em: ${s.spaceName}.`); }
   catch (x) { toast(x.message, true); tela(); }
 }
 app.trocaEspaco = trocaEspaco;
@@ -51,12 +73,14 @@ function inativo() {
   toast('Não tranquei o app porque há uma alteração sem salvar. Estou tentando gravar de novo.', true);
 }
 for (const e of ['pointerdown', 'keydown', 'scroll']) addEventListener(e, vigia, { passive: true });
+addEventListener('popstate', e => { if (menuAberto() && !e.state?.menu) { root.classList.remove('aberto'); return; } voltando = true; });
 addEventListener('hashchange', () => { if (s?.state) tela(); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && menuAberto()) fechaMenu(); });
 addEventListener('beforeunload', e => { if (s?.unsaved) e.preventDefault(); });
 
 function abrir(novo) {
   s = novo; status = backend.remote ? 'Salvo na nuvem' : 'Salvo neste navegador';
-  s.onStatus = (k, m) => { status = k === 'salvando' ? 'Salvando…' : k === 'salvo' ? (backend.remote ? 'Salvo na nuvem' : 'Salvo neste navegador') : 'Não foi salvo'; if (k === 'salvo') Drive.agendar(s, e => { if (e) toast(`A cópia no Google Drive não foi atualizada. ${e.message}`, true); }); const el = document.getElementById('status'); if (el) el.textContent = status; if (k === 'erro') { toast(`${m} A última alteração ainda não foi salva. Vou tentar de novo em 30 segundos.`, true); clearTimeout(retry); retry = setTimeout(() => { if (s?.dirty && !s.pending) s.save(); }, 30000); } };
+  s.onStatus = (k, m) => { status = k === 'salvando' ? 'Salvando…' : k === 'salvo' ? (backend.remote ? 'Salvo na nuvem' : 'Salvo neste navegador') : 'Não foi salvo'; if (k === 'salvo') Drive.agendar(s, e => { if (e) toast(`A cópia no Google Drive não foi atualizada. ${e.message}`, true); }); mostraStatus(); if (k === 'erro') { toast(`${m} A última alteração ainda não foi salva. Vou tentar de novo em 30 segundos.`, true); clearTimeout(retry); retry = setTimeout(() => { if (s?.dirty && !s.pending) s.save(); }, 30000); } };
   s.onConflict = () => { tela(); toast('Os dados mudaram em outro aparelho ou aba. Carreguei a versão mais nova; refaça a última alteração.', true); };
   if (!location.hash) history.replaceState(null, '', '#visao'); tela(); vigia();
   setTimeout(() => { if (s?.state && !document.querySelector('dialog[open]')) passoAPasso(false); }, 300); // uma vez por aparelho

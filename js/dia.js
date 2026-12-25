@@ -98,8 +98,9 @@ export function lancarFalando(app) {
 }
 
 /** Atalhos da Visão geral. */
-export const atalhos = (app, novoTx) => h('div', { class: 'atalhos nao-print' },
-  [['Entrada', 'entrada', () => novoTx(app, 'in')], ['Saída', 'saida', () => novoTx(app, 'out')], ['Falar', 'mic', () => lancarFalando(app)], ['Importar', 'importar', () => app.ir('importar')], ['Contas', 'sino', () => app.ir('contas')]]
-    .map(([n, ic, f]) => h('button', { type: 'button', class: 'atalho', onclick: f }, h('span', { class: 'atalho-ic ' + ic }, icone(ic)), n)));
+/** Os atalhos de lançar, usados na Visão geral e no botão + da barra de baixo. */
+export const listaAtalhos = (app, novoTx) => [['Entrada', 'entrada', () => novoTx(app, 'in')], ['Saída', 'saida', () => novoTx(app, 'out')], ['Falar', 'mic', () => lancarFalando(app)], ['Importar', 'importar', () => app.ir('importar')], ['Contas', 'sino', () => app.ir('contas')]];
+export const botoesAtalho = (app, novoTx, antes) => listaAtalhos(app, novoTx).map(([n, ic, f]) => h('button', { type: 'button', class: 'atalho', onclick: () => { antes?.(); f(); } }, h('span', { class: 'atalho-ic ' + ic }, icone(ic)), n));
+export const atalhos = (app, novoTx) => h('div', { class: 'atalhos nao-print' }, botoesAtalho(app, novoTx));
 
 export const DIA = { contas: ['Contas a vencer', contas] };

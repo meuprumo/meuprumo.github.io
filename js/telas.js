@@ -1,4 +1,4 @@
-import { h, brl, brl0, dec, pct, dia, mesNome, plural, toast, campo, janela, confirmar, baixar, barras, colunas, medidor, tabela } from './ui.js';
+import { h, brl, brl0, dec, pct, dia, mesNome, plural, toast, campo, janela, confirmar, baixar, barras, colunas, medidor, tabela, vibra, arrastar } from './ui.js';
 import { SPECIAL, CLASSES, RECEITA, uid, normalizeState } from './state.js';
 import { readFile, csvToStatement, parseMoney, plain } from './parsers.js';
 import * as F from './finance.js'; import * as R from './profile.js'; import { sealBackup, openBackup, openVaultCopy } from './crypto.js';
@@ -18,6 +18,12 @@ const demoAviso = app => app.state.demo && h('div', { class: 'nota aviso linha n
 function seletorMes(app) {
   const ms = F.months(app.state), i = ms.indexOf(app.mes), vai = m => { app.mes = m; app.tela(); };
   return h('div', { class: 'mes' }, h('button', { class: 'bt', id: 'mes-ant', 'aria-label': 'Mês anterior', disabled: i <= 0, onclick: () => vai(ms[i - 1]) }, '‹'), h('select', { id: 'mes', 'aria-label': 'Mês', value: app.mes, onchange: e => vai(e.target.value) }, [...ms].reverse().map(m => h('option', { value: m }, mesNome(m)))), h('button', { class: 'bt', id: 'mes-prox', 'aria-label': 'Próximo mês', disabled: i >= ms.length - 1, onclick: () => vai(ms[i + 1]) }, '›'));
+}
+/** Deslizar o quadro para o lado troca o mês (esquerda: próximo; direita: anterior). */
+function deslizaMes(app, el) {
+  const ms = F.months(app.state), i = ms.indexOf(app.mes); if (ms.length < 2) return el;
+  return arrastar(el, { mexe: dx => { const borda = (dx > 0 && i <= 0) || (dx < 0 && i >= ms.length - 1); el.style.transform = `translateX(${dx * (borda ? 0.15 : 0.45)}px)`; },
+    solta: dx => { el.style.transform = ''; const n = i + (dx < -70 ? 1 : dx > 70 ? -1 : 0); if (n !== i && ms[n]) { app.mes = ms[n]; vibra(8); app.tela(); } } });
 }
 const gastos = (app, sm, clica = true) => { const l = Object.entries(sm.byCenter).filter(([, v]) => v).sort((a, b) => b[1] - a[1]); return barras(l.map(([id, v]) => ({ nome: nomeCentro(app.state, id), valor: v, texto: brl0(v), dica: `${nomeCentro(app.state, id)}: ${brl(v)}${sm.spend > 0 ? `\n${pct(v / sm.spend * 100)} dos gastos` : ''}`, onclick: clica && (() => { app.filtro = id; app.ir('lancamentos'); }) }))); };
 
@@ -48,8 +54,8 @@ function visao(app, t) {
   if (!s.assets.length) avisos.push(['Falta a carteira para comparar com o perfil.', 'Adicionar', () => app.ir('carteira')]);
   if (!av) avisos.push(['Falta responder o perfil do investidor.', 'Responder', () => app.ir('perfil')]);
   const pilha = h('div', { class: 'pilha' });
-  if (s.tx.length) pilha.append(h('section', { class: 'folha pilha' }, h('p', { class: 'frase' }, sm.surplus >= 0 ? `Sobraram ${brl(sm.surplus)} em ${mesNome(app.mes).toLowerCase()}.` : `Os gastos passaram das receitas em ${brl(-sm.surplus)} em ${mesNome(app.mes).toLowerCase()}.`),
-    h('dl', { class: 'trio' }, [['Receitas', brl(sm.income)], ['Gastos', brl(sm.spend)], [sm.invested >= 0 ? 'Investido' : 'Resgatado', brl(Math.abs(sm.invested))]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, b))))));
+  if (s.tx.length) pilha.append(deslizaMes(app, h('section', { class: 'folha pilha resumo' }, h('p', { class: 'frase' }, sm.surplus >= 0 ? `Sobraram ${brl(sm.surplus)} em ${mesNome(app.mes).toLowerCase()}.` : `Os gastos passaram das receitas em ${brl(-sm.surplus)} em ${mesNome(app.mes).toLowerCase()}.`),
+    h('dl', { class: 'trio' }, [['Receitas', brl(sm.income)], ['Gastos', brl(sm.spend)], [sm.invested >= 0 ? 'Investido' : 'Resgatado', brl(Math.abs(sm.invested))]].map(([a, b]) => h('div', null, h('dt', null, a), h('dd', null, b)))), F.months(s).length > 1 && h('p', { class: 'mudo peq so-toque', 'aria-hidden': 'true' }, 'Deslize para o lado para trocar o mês.'))));
   if (avisos.length) pilha.append(h('ul', { class: 'pilha j' }, avisos.map(([m, b, f]) => h('li', { class: 'nota aviso linha' }, h('span', { style: { flex: '1 1 260px' } }, m), h('button', { class: 'bt', onclick: f }, b)))));
   const dir = h('div', { class: 'pilha' });
   if (s.tx.length) { const ms = F.months(s).filter(m => m <= app.mes).slice(-6); dir.append(folha('Receitas e gastos', colunas(ms.map(m => { const x = F.summary(s, m); return { ym: m, a: x.income, b: x.spend }; }), 'Receitas', 'Gastos'))); }
@@ -66,7 +72,7 @@ function lancamentos(app, t) {
     const q = plain(busca), todos = app.periodo === 'todos', passa = x => (!app.filtro || (app.filtro === '?' ? x.review : x.cat === app.filtro)) && (!q || plain(x.desc + ' ' + x.account).includes(q));
     const l = s.tx.filter(x => (todos || x.date.startsWith(app.mes)) && passa(x)).sort((a, b) => b.date.localeCompare(a.date)), fora = todos || l.length ? 0 : s.tx.filter(passa).length;
     corpo.replaceChildren(l.length ? h('div', { class: 'pilha j' }, h('p', { class: 'mudo peq' }, `${plural(l.length, 'lançamento', 'lançamentos')}, saldo de ${brl(l.reduce((a, x) => a + x.amount, 0))}`), h('div', { class: 'rola' }, h('table', { class: 'empilha' }, h('thead', null, h('tr', null, h('th', null, 'Data'), h('th', null, 'Descrição'), h('th', null, 'Centro de custo'), h('th', { class: 'num' }, 'Valor'), h('th', null, h('span', { class: 'vh' }, 'Ações')))),
-      h('tbody', null, l.slice(0, 600).map(x => h('tr', { class: x.review && 'rev' }, h('td', null, dia(x.date)), h('td', { class: 'desc larga' }, x.desc, h('small', null, x.account)), h('td', null, h('select', { id: 'c' + x.id, 'aria-label': `Centro de custo de ${x.desc}`, onchange: e => { const n = F.recategorize(s, x.id, e.target.value); app.params.busca = busca; app.salvar(); toast(n ? `Corrigido, junto com ${plural(n, 'lançamento parecido', 'lançamentos parecidos')}. A regra vale para as próximas importações.` : 'Corrigido. A regra vale para as próximas importações.'); } }, opcoes(s, x.cat))), h('td', { class: 'num valor ' + (x.amount > 0 ? 'pos' : '') }, brl(x.amount)), h('td', { class: 'num' }, h('button', { class: 'bt txt perigo', 'aria-label': `Excluir ${x.desc}`, onclick: async () => { if (await confirmar('Excluir lançamento', `${dia(x.date)}, ${x.desc}, ${brl(x.amount)}. Esta ação não pode ser desfeita.`, 'Excluir')) { s.tx = s.tx.filter(y => y !== x); app.salvar(); toast('Lançamento excluído.'); } } }, 'Excluir')))))), l.length > 600 && h('p', { class: 'mudo' }, 'Mostrando os 600 mais recentes. Use a busca para achar os demais.'))) : h('div', { class: 'linha' }, h('p', { class: 'mudo' }, todos ? 'Nenhum lançamento com esses filtros.' : 'Nenhum lançamento com esses filtros neste mês.'), fora > 0 && h('button', { class: 'bt', onclick: () => { app.periodo = 'todos'; per.value = 'todos'; desenha(); } }, `Ver ${plural(fora, 'lançamento', 'lançamentos')} de outros meses`)));
+      h('tbody', null, l.slice(0, 600).map(x => linhaTx(app, x, h('tr', { class: x.review && 'rev' }, h('td', null, dia(x.date)), h('td', { class: 'desc larga' }, h('button', { type: 'button', class: 'abre', 'aria-label': `Editar ${x.desc}, ${brl(x.amount)}`, onclick: () => { app.params.busca = busca; editarTx(app, x); } }, x.desc, h('small', null, x.account))), h('td', null, h('select', { id: 'c' + x.id, 'aria-label': `Centro de custo de ${x.desc}`, onchange: e => { const n = F.recategorize(s, x.id, e.target.value); app.params.busca = busca; app.salvar(); toast(n ? `Corrigido, junto com ${plural(n, 'lançamento parecido', 'lançamentos parecidos')}. A regra vale para as próximas importações.` : 'Corrigido. A regra vale para as próximas importações.'); } }, opcoes(s, x.cat))), h('td', { class: 'num valor ' + (x.amount > 0 ? 'pos' : '') }, brl(x.amount)), h('td', { class: 'num del' }, h('button', { class: 'bt txt perigo', 'aria-label': `Excluir ${x.desc}`, onclick: () => { app.params.busca = busca; excluirTx(app, x); } }, 'Excluir'))))))), l.length > 600 && h('p', { class: 'mudo' }, 'Mostrando os 600 mais recentes. Use a busca para achar os demais.'))) : h('div', { class: 'linha' }, h('p', { class: 'mudo' }, todos ? 'Nenhum lançamento com esses filtros.' : 'Nenhum lançamento com esses filtros neste mês.'), fora > 0 && h('button', { class: 'bt', onclick: () => { app.periodo = 'todos'; per.value = 'todos'; desenha(); } }, `Ver ${plural(fora, 'lançamento', 'lançamentos')} de outros meses`)));
   };
   const per = escolha({ mes: 'Mês escolhido', todos: 'Todos os meses' }, app.periodo === 'todos' ? 'todos' : 'mes', { id: 'periodo', onchange: e => { app.periodo = e.target.value; desenha(); } });
   desenha();
@@ -76,8 +82,34 @@ function lancamentos(app, t) {
 export const novoTx = (app, dir = 'out') => janela(dir === 'in' ? 'Incluir entrada' : 'Incluir lançamento', h('div', { class: 'pilha' }, h('div', { class: 'grade' }, campo('Data', h('input', { type: 'date', name: 'date', required: true, value: hoje() })), campo('Tipo', escolha({ out: 'Saída', in: 'Entrada' }, dir, { name: 'dir' }))), campo('Descrição', h('input', { name: 'desc', required: true, maxlength: 200 })), h('div', { class: 'grade' }, campo('Valor', h('input', { name: 'v', required: true, inputmode: 'decimal', placeholder: '0,00' })), campo('Centro de custo', h('select', { name: 'cat' }, opcoes(app.state, dir === 'in' ? RECEITA : 'outros'))))), { ok: 'Incluir', onOk: f => {
   const v = parseMoney(f.get('v')); if (!(v > 0)) throw new Error('Informe um valor maior que zero, como 45,90.');
   let cat = f.get('cat'); if (f.get('dir') === 'in' && cat === 'outros') cat = RECEITA;
-  app.state.tx.push({ id: uid(), date: f.get('date'), desc: f.get('desc').trim(), amount: f.get('dir') === 'in' ? v : -v, cat, account: 'Manual', fitid: '', importId: '', review: false, manual: true }); app.mes = f.get('date').slice(0, 7); app.salvar(); toast('Lançamento incluído.');
+  const st = app.state, x = { id: uid(), date: f.get('date'), desc: f.get('desc').trim(), amount: f.get('dir') === 'in' ? v : -v, cat, account: 'Manual', fitid: '', importId: '', review: false, manual: true }; st.tx.push(x); app.mes = f.get('date').slice(0, 7); app.salvar(); vibra();
+  toast(`Incluído: ${x.desc}, ${brl(x.amount)}.`, false, { rotulo: 'Desfazer', fn: () => { if (!mesmo(app, st)) return toast('Não deu para desfazer: você trocou de finanças.', true); st.tx = st.tx.filter(y => y !== x); app.salvar(); toast('Lançamento retirado.'); } });
 } });
+const mesmo = (app, st) => { try { return app.state === st; } catch { return false; } };
+/** Exclui na hora e oferece Desfazer no aviso, no lugar da janela de confirmação. */
+export function excluirTx(app, x) {
+  const st = app.state, i = st.tx.indexOf(x); if (i < 0) return;
+  st.tx.splice(i, 1); app.salvar(); vibra();
+  toast(`Excluído: ${x.desc}, ${brl(x.amount)}.`, false, { rotulo: 'Desfazer', fn: () => { if (!mesmo(app, st)) return toast('Não deu para desfazer: você trocou de finanças.', true); if (!st.tx.includes(x)) st.tx.splice(Math.min(i, st.tx.length), 0, x); app.salvar(); toast('Lançamento de volta.'); } });
+}
+/** Arrastar a linha para a esquerda exclui (no toque). */
+function linhaTx(app, x, tr) {
+  return arrastar(tr, { mexe: dx => { const d = Math.min(0, dx); tr.style.transform = `translateX(${d}px)`; tr.classList.toggle('apagar', d < -100); },
+    solta: dx => { tr.classList.remove('apagar'); if (dx < -100) { tr.style.transform = 'translateX(-100%)'; setTimeout(() => excluirTx(app, x), 160); } else tr.style.transform = ''; } });
+}
+/** Editar um lançamento: data, tipo, descrição, valor e centro de custo. */
+export function editarTx(app, x) {
+  const st = app.state, dir = x.amount > 0 ? 'in' : 'out';
+  const excluir = h('button', { type: 'button', class: 'bt txt perigo', onclick: e => { e.target.closest('dialog').close(); excluirTx(app, x); } }, 'Excluir lançamento');
+  return janela('Editar lançamento', h('div', { class: 'pilha' }, h('div', { class: 'grade' }, campo('Data', h('input', { type: 'date', name: 'date', required: true, value: x.date })), campo('Tipo', escolha({ out: 'Saída', in: 'Entrada' }, dir, { name: 'dir' }))), campo('Descrição', h('input', { name: 'desc', required: true, maxlength: 200, value: x.desc })), h('div', { class: 'grade' }, campo('Valor', h('input', { name: 'v', required: true, inputmode: 'decimal', value: (Math.abs(x.amount) / 100).toFixed(2).replace('.', ',') })), campo('Centro de custo', h('select', { name: 'cat' }, opcoes(st, x.cat)))), x.account && x.account !== 'Manual' && h('p', { class: 'mudo peq' }, `Veio de ${x.account}.`), h('div', null, excluir)), { onOk: f => {
+    const v = parseMoney(f.get('v')); if (!(v > 0)) throw new Error('Informe um valor maior que zero, como 45,90.');
+    if (!mesmo(app, st) || !st.tx.includes(x)) throw new Error('Este lançamento não existe mais. Feche e abra de novo.');
+    const cat = f.get('cat'), mudouCat = cat !== x.cat;
+    Object.assign(x, { date: f.get('date'), desc: f.get('desc').trim(), amount: f.get('dir') === 'in' ? v : -v, review: false });
+    const n = mudouCat ? F.recategorize(st, x.id, cat) : 0; app.mes = x.date.slice(0, 7); app.salvar(); vibra();
+    toast(n ? `Salvo, junto com ${plural(n, 'lançamento parecido', 'lançamentos parecidos')}.` : 'Lançamento salvo.');
+  } });
+}
 const hoje = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 
 /* ---------- Importar ---------- */

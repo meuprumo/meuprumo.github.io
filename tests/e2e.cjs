@@ -17,9 +17,9 @@ const srv = http.createServer((q, r) => {
   });
 });
 (async () => {
-  await new Promise(k => srv.listen(0, k)); const url = `http://localhost:${srv.address().port}/`, br = await chromium.launch(), errs = [];
+  await new Promise(k => srv.listen(0, k)); const url = `http://localhost:${srv.address().port}/`, br = await chromium.launch({ executablePath: process.env.CHROME || undefined }), errs = [];
   const nova = async (o = {}) => { const c = await br.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: shots ? 2 : 1, ...o }), p = await c.newPage(); p.setDefaultTimeout(7000); p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && !/400/.test(m.text()) && errs.push(m.text())); return p; };
-  const foto = async (p, n, full = true) => { if (shots) await p.screenshot({ path: path.join(shots, n + '.png'), fullPage: full }); }, vai = async (p, n) => { await p.getByRole('navigation').getByRole('link', { name: n }).click(); await p.locator('main h1', { hasText: n }).waitFor(); };
+  const foto = async (p, n, full = true) => { if (shots) await p.screenshot({ path: path.join(shots, n + '.png'), fullPage: full }); }, vai = async (p, n) => { await p.locator('#menu').getByRole('link', { name: n }).click(); await p.locator('main h1', { hasText: n }).waitFor(); };
   const criar = async (p, em) => { await p.getByRole('tab', { name: 'Criar conta' }).click(); await p.getByLabel('E-mail').fill(em); await p.getByLabel('Crie uma senha').fill(PW); await p.getByLabel('Repita a senha').fill(PW); await p.getByRole('checkbox').check(); await p.getByRole('button', { name: 'Criar conta' }).click(); };
   const chave = async p => { const k = await p.locator('.chave').innerText(); await p.getByRole('checkbox', { name: /Guardei/ }).check(); await p.getByRole('button', { name: 'Continuar' }).click(); return k; };
   const entrar = async (p, em, s) => { await p.getByLabel('E-mail').fill(em); await p.getByLabel('Senha', { exact: true }).fill(s); await p.getByRole('button', { name: 'Entrar' }).click(); };
@@ -53,7 +53,7 @@ const srv = http.createServer((q, r) => {
   }
   if (!parte || parte === 'celular') {
   p = await nova(devices['iPhone 13']); await p.goto(url); await foto(p, 'm1-entrar'); await criar(p, 'cel@exemplo.com'); await chave(p); await p.getByRole('button', { name: 'fictícios' }).click(); await p.getByText('Há dados fictícios').waitFor(); await foto(p, 'm2-visao');
-  for (const [t, n] of [['Relatório', 'm3-relatorio'], ['Lançamentos', 'm4-lancamentos'], ['Carteira', 'm5-carteira'], ['Centros de custo', 'm6-centros'], ['Segurança e dados', 'm7-conta']]) { await p.getByRole('button', { name: 'Menu' }).click(); if (n === 'm3-relatorio') { await p.waitForTimeout(250); await foto(p, 'm0-menu', false); } await vai(p, t); await p.waitForTimeout(250); await foto(p, n); assert(await p.evaluate(() => document.documentElement.scrollWidth <= screen.width), 'rolagem lateral em ' + t); }
+  for (const [t, n] of [['Relatório', 'm3-relatorio'], ['Lançamentos', 'm4-lancamentos'], ['Carteira', 'm5-carteira'], ['Centros de custo', 'm6-centros'], ['Segurança e dados', 'm7-conta']]) { await p.getByRole('button', { name: 'Mais', exact: true }).click(); if (n === 'm3-relatorio') { await p.waitForTimeout(250); await foto(p, 'm0-menu', false); } await vai(p, t); await p.waitForTimeout(250); await foto(p, n); assert(await p.evaluate(() => document.documentElement.scrollWidth <= screen.width), 'rolagem lateral em ' + t); }
   }
   assert.deepEqual(errs, []); await br.close(); srv.close(); console.log('e2e ' + (parte || 'completo') + ': tudo certo');
 })().catch(e => { console.error(e); process.exit(1); });
