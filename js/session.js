@@ -157,6 +157,13 @@ export class Session {
     this.#dek = r.dek; await this.#adopt(rec, email);
     const { data, ...env } = r.env; await this.#commitPassword({ env, dek: r.dek }, nw.auth);
   }
+  /** Cópia do cofre pessoal como ele está agora, cifrada como no servidor. Não precisa da senha. */
+  async vaultCopy() {
+    await this.#queue; if (!this.#dek || !this.#personal) throw new Error('O app está trancado.');
+    return { app: 'prumo', v: 3, kind: 'cofre', exportedAt: new Date().toISOString(), email: this.email, id: this.#id(), cofre: { ...this.#env, data: await C.sealState(this.#dek, this.#id(), this.#personal) } };
+  }
+  /** Estado pessoal (para guardar marcações que valem para a conta, como a cópia no Drive). */
+  get personal() { return this.#personal; }
   async checkPassword(password) { const k = await C.deriveFromPassword(this.email, password); try { await C.unlockWithPassword(this.#env, this.#id(), k.kek); } catch { throw new Error('A senha não confere.'); } }
   async lock() { await this.#queue; this.#dek = null; this.#env = null; this.#personal = null; this.#groups.clear(); this.#todo.clear(); this.active = ''; await this.backend.signOut(); }
 }

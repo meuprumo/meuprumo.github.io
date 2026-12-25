@@ -1,7 +1,8 @@
 import { h, brl, brl0, dec, pct, dia, mesNome, plural, toast, campo, janela, confirmar, baixar, barras, colunas, prumo, tabela } from './ui.js';
 import { SPECIAL, CLASSES, RECEITA, uid, normalizeState } from './state.js';
 import { readFile, csvToStatement, parseMoney, plain } from './parsers.js';
-import * as F from './finance.js'; import * as R from './profile.js'; import { sealBackup, openBackup } from './crypto.js';
+import * as F from './finance.js'; import * as R from './profile.js'; import { sealBackup, openBackup, openVaultCopy } from './crypto.js';
+import * as Drive from './drive.js';
 import { senhaValida, mostrarChave, recomecar } from './app.js';
 import { PLANEJAR } from './planejar.js';
 
@@ -214,10 +215,28 @@ function conta(app, t) {
   const baixaCsv = () => baixar(`prumo-lancamentos-${hoje()}.csv`, '\ufeff' + [['Data', 'Descrição', 'Centro de custo', 'Conta', 'Valor'], ...[...s.tx].sort((a, b) => a.date.localeCompare(b.date)).map(x => [dia(x.date), x.desc, nomeCentro(s, x.cat), x.account, (x.amount / 100).toFixed(2).replace('.', ',')])].map(l => l.map(csv).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   const restaura = async n => { n = normalizeState(n); if (await confirmar('Restaurar cópia', `A cópia tem ${plural(n.tx.length, 'lançamento', 'lançamentos')} e ${plural(n.assets.length, 'investimento', 'investimentos')}. Ela substitui tudo o que está no app agora.`, 'Substituir tudo')) { n.consent = s.consent; S.state = n; app.salvar(); toast('Cópia restaurada.'); } };
   const inp = h('input', { type: 'file', accept: '.json,application/json,application/octet-stream', class: 'vh', 'aria-label': 'Cópia para restaurar', onchange: async e => {
-    const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); if (j?.app !== 'prumo' || !(j.state || j.enc)) throw 0; } catch { toast('Este arquivo não é uma cópia do Prumo.', true); return; }
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return; let j; try { j = JSON.parse(await f.text()); if (j?.app !== 'prumo' || !(j.state || j.enc || j.cofre)) throw 0; } catch { toast('Este arquivo não é uma cópia do Prumo.', true); return; }
+    if (j.cofre) return abreCofre(j);
     if (!j.enc) return restaura(j.state);
     let aberto; if (await janela('Abrir cópia cifrada', h('div', { class: 'pilha' }, h('p', null, `Cópia feita em ${new Date(j.exportedAt).toLocaleDateString('pt-BR')}. Use a senha que a conta tinha nesse dia.`), campo('Senha da cópia', pw('senha'))), { ok: 'Abrir cópia', onOk: async f2 => { aberto = await openBackup(f2.get('senha'), j); } })) restaura(aberto);
   } });
+  const abreCofre = async j => {
+    if (S.active) { toast('Esta é uma cópia das finanças pessoais. Troque para Pessoal no alto do menu e tente de novo.', true); return; }
+    let aberto; if (await janela('Abrir cópia do cofre', h('div', { class: 'pilha' }, h('p', null, `Cópia de ${new Date(j.exportedAt).toLocaleString('pt-BR')}, da conta ${j.email}. Use a senha que a conta tinha nesse dia ou a chave de recuperação.`), campo('Senha', h('input', { type: 'password', name: 'senha', autocomplete: 'current-password', maxlength: 200 })), h('p', { class: 'mudo peq' }, 'Ou, se não lembrar a senha:'), campo('Chave de recuperação', h('input', { name: 'chave', autocomplete: 'off', spellcheck: 'false', placeholder: 'XXXX-XXXX-…' }))), { ok: 'Abrir cópia', onOk: async f2 => { const ch = String(f2.get('chave') || '').trim(); if (!ch && !f2.get('senha')) throw new Error('Informe a senha ou a chave de recuperação.'); aberto = await openVaultCopy(j, ch ? { recovery: ch } : { password: f2.get('senha') }); } })) restaura(aberto);
+  };
+  const driveBox = () => {
+    if (!Drive.driveConfigurado()) return null;
+    const info = h('p', { class: 'mudo' }, 'Carregando…'), auto = h('input', { type: 'checkbox', id: 'drive-auto' });
+    (async () => { const d = await Drive.ultimaCopia(S.email); info.textContent = d ? `Última cópia feita neste aparelho em ${d.toLocaleString('pt-BR')}.` : 'Nenhuma cópia feita neste aparelho ainda.'; auto.checked = await Drive.automatico(S.email); })();
+    auto.addEventListener('change', () => { Drive.automatico(S.email, auto.checked); toast(auto.checked ? 'Cópia automática ligada.' : 'Cópia automática desligada.'); });
+    const libera = async () => { if (!Drive.temAcesso()) await Drive.pedirAcesso(S.email); };
+    const agora = async e => { const b = e.currentTarget; b.disabled = true; try { await libera(); await Drive.enviarCopia(await S.vaultCopy()); toast('Cópia gravada no seu Google Drive.'); app.tela(); } catch (x) { toast(x.message, true); } finally { b.disabled = false; } };
+    const daDrive = async () => { try { await libera(); abreCofre(await Drive.baixarCopia(S.email)); } catch (x) { toast(x.message, true); } };
+    return folha('Cópia no Google Drive', h('p', null, 'Guarda uma cópia cifrada no seu próprio Google Drive. O Prumo só enxerga os arquivos que ele mesmo criou, e o Google não consegue ler o conteúdo. A cópia abre com a sua senha ou com a chave de recuperação.'), info,
+      h('div', { class: 'linha' }, h('button', { class: 'bt pri', onclick: agora }, 'Fazer cópia no Drive agora'), h('button', { class: 'bt', onclick: daDrive }, 'Restaurar do Drive')),
+      h('label', { class: 'marca-linha' }, auto, h('span', null, 'Atualizar a cópia sozinho depois das alterações, enquanto o app estiver aberto')),
+      h('p', { class: 'mudo peq' }, 'Por segurança, o Google pede um toque para liberar o acesso cada vez que você abre o app. A cópia guarda as finanças pessoais; os grupos compartilhados ficam na nuvem com os outros membros.'));
+  };
   const copia = () => janela('Baixar cópia cifrada', h('div', { class: 'pilha' }, h('p', null, 'A cópia sai protegida pela senha atual da conta. Guarde o arquivo fora deste aparelho, como no Google Drive ou no e-mail.'), campo('Senha atual', pw('senha'))), { ok: 'Baixar cópia', onOk: async f => {
     await S.checkPassword(f.get('senha')); s.backupAt = new Date().toISOString(); const b = await sealBackup(f.get('senha'), s);
     baixar(`prumo-copia-${hoje()}.json`, JSON.stringify(b), 'application/json'); app.salvar(); toast('Cópia baixada. Guarde o arquivo fora deste aparelho.');
@@ -225,7 +244,7 @@ function conta(app, t) {
   return [cab(t), h('div', { class: 'pilha' }, folha('Acesso', h('p', null, S.email),
     item('Senha', 'Trocar a senha não afeta seus dados.', h('button', { class: 'bt', onclick: () => janela('Trocar senha', h('div', { class: 'pilha' }, campo('Senha atual', pw('atual')), campo('Nova senha', pw('nova', 'new-password'), 'Pelo menos 12 caracteres.'), campo('Repita a nova senha', pw('rep', 'new-password'))), { ok: 'Trocar senha', onOk: async f => { if (f.get('nova') !== f.get('rep')) throw new Error('As duas senhas estão diferentes.'); await S.changePassword(f.get('atual'), senhaValida(f.get('nova'), S.email)); toast('Senha trocada.'); } }) }, 'Trocar senha')),
     item('Chave de recuperação', 'Abre seus dados se você esquecer a senha. Gerar outra invalida a anterior.', h('button', { class: 'bt', onclick: async () => { let k; if (await janela('Gerar nova chave', campo('Senha atual', pw('atual')), { ok: 'Gerar nova chave', onOk: async f => { k = await S.newRecovery(f.get('atual')); } })) mostrarChave(k); } }, 'Gerar nova chave'))),
-    compartilhar(app),
+    compartilhar(app), driveBox(),
     folha(S.active ? `Dados do grupo ${S.spaceName}` : 'Seus dados', item('Cópia de segurança', `A cópia completa sai cifrada com a senha da conta e permite restaurar tudo em qualquer aparelho. ${s.backupAt ? `Última cópia em ${new Date(s.backupAt).toLocaleDateString('pt-BR')}.` : 'Você ainda não fez nenhuma cópia.'} O CSV de lançamentos sai sem criptografia.`, h('button', { class: 'bt pri', onclick: copia }, 'Baixar cópia cifrada'), h('button', { class: 'bt', onclick: baixaCsv }, 'Baixar lançamentos em CSV')), item('Restaurar', 'Carrega uma cópia completa baixada deste app.', h('button', { class: 'bt', onclick: () => inp.click() }, 'Escolher cópia'), inp),
       item('Excluir conta', S.groups.length ? 'Apaga a conta e os seus dados pessoais. Você sai dos grupos, e os dados deles continuam com os outros membros. Não há como desfazer.' : 'Apaga a conta e todos os dados. Não há como desfazer.', h('button', { class: 'bt perigo', onclick: () => janela('Excluir conta e dados', h('div', { class: 'pilha' }, h('p', null, 'Baixe uma cópia antes, se quiser guardar algo. Depois de excluir, nem a chave de recuperação traz os dados de volta.'), campo('Senha atual', pw('atual'))), { ok: 'Excluir conta', perigo: true, onOk: async f => { await S.checkPassword(f.get('atual')); await S.backend.deleteAccount(); recomecar(); toast('Conta e dados excluídos.'); } }) }, 'Excluir conta'))),
     folha('Como seus dados são protegidos', h('ul', { class: 'pilha j' }, ['Extrato, carteira e perfil são cifrados neste aparelho com AES-256 antes de serem gravados.', remoto ? 'O servidor guarda só o conteúdo cifrado, o seu e-mail e a data da última gravação. A senha não é enviada.' : 'O cofre cifrado fica só neste navegador. Nada é enviado pela internet.', 'O app tranca sozinho após 10 minutos sem uso.', 'Ninguém consegue abrir seus dados sem a senha ou a chave de recuperação, nem quem administra o app.'].map(x => h('li', null, x))), s.consent && h('p', { class: 'mudo peq' }, `Consentimento registrado em ${new Date(s.consent.date).toLocaleDateString('pt-BR')}.`)))];

@@ -92,6 +92,16 @@ export async function openBackup(password, file) {
   return JSON.parse(dec.decode(await pipe(raw, new DecompressionStream('gzip'))));
 }
 
+/* ---------- Cópia do cofre (Google Drive) ---------- */
+// É o mesmo conteúdo cifrado que o servidor guarda: abre com a senha da conta (a do dia da cópia) ou com a chave de recuperação.
+// Por isso dá para gravar sem pedir a senha a cada vez.
+export async function openVaultCopy(file, by) {
+  const c = file?.cofre; if (file?.app !== 'prumo' || file.kind !== 'cofre' || !c?.pwd || !c.rec || !c.data || typeof file.id !== 'string') throw new Error('Este arquivo não é uma cópia do Prumo.');
+  const chave = by.password != null ? { kek: (await deriveFromPassword(file.email, by.password)).kek } : { recovery: by.recovery };
+  let r; try { r = await rewrap(c, file.id, chave); } catch { throw new Error(by.password != null ? 'A senha não abre esta cópia. Use a senha que a conta tinha no dia da cópia, ou a chave de recuperação.' : 'Chave de recuperação incorreta para esta cópia.'); }
+  return openState(r.dek, file.id, c.data);
+}
+
 /* ---------- Finanças compartilhadas ---------- */
 // Cada grupo tem uma chave própria (aleatória). Ela fica guardada dentro do cofre pessoal de cada membro,
 // que já é cifrado; o servidor nunca a vê. O convite leva a chave cifrada com um código de 160 bits que só

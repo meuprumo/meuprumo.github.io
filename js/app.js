@@ -1,5 +1,5 @@
 import { makeBackend } from './backend.js'; import { Session } from './session.js'; import { LOCK_MINUTES } from './config.js';
-import { h, svg, toast, campo, icone, prumo, janela, confirmar, some } from './ui.js'; import { TELAS } from './telas.js'; import { passoAPasso } from './planejar.js'; import { summary, months } from './finance.js';
+import { h, svg, toast, campo, icone, prumo, janela, confirmar, some } from './ui.js'; import { TELAS } from './telas.js'; import { passoAPasso } from './planejar.js'; import * as Drive from './drive.js'; import { summary, months } from './finance.js';
 
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error('O Prumo não abre dentro de outra página.'); }
 const root = document.getElementById('app'), backend = makeBackend();
@@ -41,7 +41,7 @@ async function trocaEspaco(id) {
 }
 app.trocaEspaco = trocaEspaco;
 async function sairPedido() { if (s?.unsaved && !await confirmar('Há uma alteração sem salvar', 'A última alteração ainda não foi gravada. Se sair agora, ela se perde.', 'Sair mesmo assim')) return; sair(); }
-async function sair(msg) { clearTimeout(timer); clearTimeout(retry); const x = s; s = null; document.querySelectorAll('dialog').forEach(d => d.close()); root.replaceChildren(); history.replaceState(null, '', location.pathname); app.params = {}; app.mes = app.filtro = app.periodo = ''; await x?.lock(); acesso('entrar'); if (msg) toast(msg); }
+async function sair(msg) { Drive.esquecer(); clearTimeout(timer); clearTimeout(retry); const x = s; s = null; document.querySelectorAll('dialog').forEach(d => d.close()); root.replaceChildren(); history.replaceState(null, '', location.pathname); app.params = {}; app.mes = app.filtro = app.periodo = ''; await x?.lock(); acesso('entrar'); if (msg) toast(msg); }
 /** Tranca por inatividade, mas nunca com alteração sem gravar: tenta gravar de novo e adia um minuto. */
 function vigia() { clearTimeout(timer); if (s?.state) timer = setTimeout(inativo, LOCK_MINUTES * 60000); }
 function inativo() {
@@ -56,7 +56,7 @@ addEventListener('beforeunload', e => { if (s?.unsaved) e.preventDefault(); });
 
 function abrir(novo) {
   s = novo; status = backend.remote ? 'Salvo na nuvem' : 'Salvo neste navegador';
-  s.onStatus = (k, m) => { status = k === 'salvando' ? 'Salvando…' : k === 'salvo' ? (backend.remote ? 'Salvo na nuvem' : 'Salvo neste navegador') : 'Não foi salvo'; const el = document.getElementById('status'); if (el) el.textContent = status; if (k === 'erro') { toast(`${m} A última alteração ainda não foi salva. Vou tentar de novo em 30 segundos.`, true); clearTimeout(retry); retry = setTimeout(() => { if (s?.dirty && !s.pending) s.save(); }, 30000); } };
+  s.onStatus = (k, m) => { status = k === 'salvando' ? 'Salvando…' : k === 'salvo' ? (backend.remote ? 'Salvo na nuvem' : 'Salvo neste navegador') : 'Não foi salvo'; if (k === 'salvo') Drive.agendar(s, e => { if (e) toast(`A cópia no Google Drive não foi atualizada. ${e.message}`, true); }); const el = document.getElementById('status'); if (el) el.textContent = status; if (k === 'erro') { toast(`${m} A última alteração ainda não foi salva. Vou tentar de novo em 30 segundos.`, true); clearTimeout(retry); retry = setTimeout(() => { if (s?.dirty && !s.pending) s.save(); }, 30000); } };
   s.onConflict = () => { tela(); toast('Os dados mudaram em outro aparelho ou aba. Carreguei a versão mais nova; refaça a última alteração.', true); };
   if (!location.hash) history.replaceState(null, '', '#visao'); tela(); vigia();
   setTimeout(() => { if (s?.state && !document.querySelector('dialog[open]')) passoAPasso(false); }, 300); // uma vez por aparelho

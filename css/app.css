@@ -138,3 +138,4 @@ dialog.tour{width:min(440px,calc(100vw - 24px));text-align:center;padding:28px 2
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @media print{@page{margin:14mm}body{background:#fff;font-size:12px}.lado,.topo,.cab .acoes,.nao-print,#toast,.veu{display:none!important}.casca{display:block}main{padding:0;max-width:none}.folha{border:0;border-top:1px solid var(--linha);border-radius:0;padding:12px 0;break-inside:avoid}.folha.longa{break-inside:auto}.frase{font-size:20px}.barra{min-height:0;padding-block:3px;grid-template-columns:104px minmax(0,1fr) auto}.barra .num{min-width:56px}.so-print{display:block}*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.estudo>div{break-inside:avoid}}
+.quadro-retorno{min-height:100vh;display:grid;place-content:center;justify-items:center;gap:14px;text-align:center;padding:24px}.quadro-retorno img{border-radius:14px}

@@ -1,6 +1,6 @@
 # Prumo
 
-Controle financeiro e de investimentos: importa extrato e carteira, separa os gastos por centro de custo, calcula o perfil do investidor e gera um relatório imprimível. "Prumo" é um nome provisório.
+Controle financeiro e de investimentos: importa extrato e carteira, separa os gastos por centro de custo, ajuda a planejar o mês (kakebo, 50/30/20, base zero, envelopes e seis potes), simula a quitação de dívidas, calcula o perfil do investidor e gera um relatório imprimível. "Prumo" é um nome provisório.
 
 Não usa bibliotecas externas nem etapa de compilação.
 
@@ -23,6 +23,10 @@ No Chrome do Android, abra o endereço do app, toque no menu (⋮) e em **Adicio
 Passo a passo em [NUVEM.md](NUVEM.md). Resumo: criar um projeto no Supabase, executar `supabase/schema.sql`, informar o endereço do app em **Authentication > URL Configuration** e copiar a URL do projeto e a chave pública (`publishable`/`anon`) para `js/config.js`. Nunca use a chave `secret`/`service_role`.
 
 Com a nuvem, cada pessoa tem a própria conta, e grupos de finanças compartilhadas (como um casal) podem ser criados em **Segurança e dados > Compartilhar finanças**, com convite por código de uso único.
+
+## Cópia no Google Drive
+
+Opcional. Cada pessoa pode guardar a cópia cifrada no próprio Google Drive. Para ligar a opção, o dono do app cria um projeto no Google Cloud e coloca o ID do cliente em `js/config.js`. Passo a passo em [GOOGLE-DRIVE.md](GOOGLE-DRIVE.md).
 
 ## Arquivos aceitos
 

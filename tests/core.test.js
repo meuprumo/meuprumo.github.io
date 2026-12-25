@@ -197,3 +197,14 @@ test('desafio das 52 semanas: total, ordem invertida e semanas atrasadas', () =>
   const d = { base: 500, reverse: true, done: [1, 2], start: '2026-01-01' }, r = PL.desafio(d, new Date('2026-01-20T12:00:00'));
   assert.equal(r.guardado, 500 * (52 + 51)); assert.equal(r.atual, 3); assert.equal(r.atrasadas, 1);
 });
+test('cópia do cofre para o Google Drive: abre com a senha ou com a chave de recuperação, nunca com outra', async () => {
+  const E = 'drive@exemplo.com', PW = 'uma frase bem longa 1', b = new Mem(), s = new Session(b), { recoveryKey } = await s.signUp(E, PW);
+  s.state.plan.method = 'potes'; s.state.tools.extra = 12345; await s.save();
+  const copia = JSON.parse(JSON.stringify(await s.vaultCopy()));
+  assert.equal(copia.kind, 'cofre'); assert.ok(!JSON.stringify(copia).includes('potes'), 'a cópia não pode ter nada legível');
+  const a = normalizeState(await C.openVaultCopy(copia, { password: PW })); assert.equal(a.plan.method, 'potes'); assert.equal(a.tools.extra, 12345);
+  const r = normalizeState(await C.openVaultCopy(copia, { recovery: recoveryKey.toLowerCase() })); assert.equal(r.plan.method, 'potes');
+  await assert.rejects(C.openVaultCopy(copia, { password: 'outra senha qualquer' }), /não abre/);
+  await assert.rejects(C.openVaultCopy({ ...copia, id: 'u:outra@exemplo.com' }, { password: PW }), /não abre/);
+  await assert.rejects(C.openVaultCopy({ app: 'x' }, { password: PW }), /não é uma cópia/);
+});
