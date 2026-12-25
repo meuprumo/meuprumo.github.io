@@ -1,5 +1,5 @@
 import { makeBackend } from './backend.js'; import { Session } from './session.js'; import { LOCK_MINUTES } from './config.js';
-import { h, svg, toast, campo, icone, prumo, janela, confirmar, some } from './ui.js'; import { TELAS } from './telas.js'; import { passoAPasso } from './planejar.js'; import * as Drive from './drive.js'; import { pendentes } from './dia.js'; import { summary, months } from './finance.js';
+import { h, svg, toast, campo, icone, medidor, janela, confirmar, some } from './ui.js'; import { TELAS } from './telas.js'; import { passoAPasso } from './planejar.js'; import * as Drive from './drive.js'; import { pendentes } from './dia.js'; import { summary, months } from './finance.js';
 
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error('A Gaveta não abre dentro de outra página.'); }
 const root = document.getElementById('app'), backend = makeBackend();
@@ -14,7 +14,7 @@ const lerTema = () => { try { return TEMAS[localStorage.getItem('prumo-tema')] ?
 function aplicaTema(t = lerTema()) {
   document.documentElement.dataset.tema = t;
   const escuro = t === 'escuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', escuro ? '#0A1320' : '#173B63');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', escuro ? '#0A1310' : '#1D3B35');
 }
 aplicaTema(); matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => aplicaTema());
 const seletorTema = () => h('label', { class: 'tema' }, icone('tema'), h('span', null, 'Aparência'), h('select', { id: 'tema', value: lerTema(), onchange: e => { try { localStorage.setItem('prumo-tema', e.target.value); } catch {} aplicaTema(e.target.value); } }, Object.entries(TEMAS).map(([k, n]) => h('option', { value: k }, n))));
@@ -73,7 +73,7 @@ export const mostrarChave = k => janela('Guarde sua chave de recuperação', h('
 
 function quadro(form) {
   root.className = ''; root.removeAttribute('data-tela'); document.title = 'Gaveta: finanças e investimentos';
-  root.replaceChildren(h('div', { class: 'acesso' }, h('aside', null, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Gaveta'), h('p', { class: 'frase' }, 'Veja para onde vai o dinheiro e guarde cada coisa no seu lugar.'), h('p', null, 'Seus dados são cifrados neste aparelho antes de serem gravados. Só a sua senha ou a sua chave de recuperação os abre.'), prumo({ risco: 2.2, teto: 3, perfil: 'Moderado', claro: true })), h('main', { class: 'quadro' }, form)));
+  root.replaceChildren(h('div', { class: 'acesso' }, h('aside', null, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Gaveta'), h('p', { class: 'frase' }, 'Veja para onde vai o dinheiro e guarde cada coisa no seu lugar.'), h('p', null, 'Seus dados são cifrados neste aparelho antes de serem gravados. Só a sua senha ou a sua chave de recuperação os abre.'), medidor({ risco: 2.2, teto: 3, perfil: 'Moderado', claro: true })), h('main', { class: 'quadro' }, form)));
 }
 function formulario(kids, botao, fn) {
   const err = h('div', { role: 'alert' }), b = h('button', { class: 'bt pri', style: { justifyContent: 'center' } }, botao);

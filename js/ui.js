@@ -67,14 +67,18 @@ export function colunas(dados, nA, nB) {
 }
 export const tabela = (cols, linhas) => h('details', { class: 'nao-print' }, h('summary', null, 'Ver em tabela'), h('div', { class: 'rola' }, h('table', null, h('thead', null, h('tr', null, cols.map((c, i) => h('th', { class: i ? 'num' : null }, c)))), h('tbody', null, linhas.map(l => h('tr', null, l.map((c, i) => h('td', { class: i ? 'num' : null }, c))))))));
 
-/** O prumo: o fio pende sobre a escala de risco e mostra se a carteira está dentro do teto do perfil. */
-export function prumo({ risco, teto, perfil, claro }) {
-  const W = innerWidth < 640 ? 330 : 520, x = v => 24 + (v - 0) / 5 * (W - 48), Y = 118, fio = claro ? '#fff' : 'var(--tinta)', dentro = teto == null || risco <= teto;
+/** Medidor: a moeda marca o risco da carteira na escala e mostra se está dentro do teto do perfil. */
+export function medidor({ risco, teto, perfil, claro }) {
+  const W = innerWidth < 640 ? 330 : 520, x = v => 24 + (v - 0) / 5 * (W - 48), Y = 118, linha = claro ? '#fff' : 'var(--tinta)', dentro = teto == null || risco <= teto;
   const g = svg('svg', { class: 'graf' + (claro ? ' claro' : ''), viewBox: `0 0 ${W} 164`, role: 'img', 'aria-label': `Risco da carteira ${dec(risco, 2)} em escala até 5${teto ? `; teto do perfil ${perfil}: ${dec(teto)}` : ''}` });
   g.append(svg('rect', { x: x(0), y: Y - 5, width: x(5) - x(0), height: 10, rx: 3, fill: claro ? '#ffffff26' : 'var(--trilho)' }));
-  if (teto) g.append(svg('rect', { x: x(0), y: Y - 5, width: x(teto) - x(0), height: 10, rx: 3, fill: claro ? '#8DB9E8' : 'var(--teto)' }), svg('line', { x1: x(teto), x2: x(teto), y1: Y - 20, y2: Y + 12, stroke: fio, 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }), svg('text', { x: teto > 4 ? x(teto) - 7 : x(teto) + 7, y: Y - 13, 'text-anchor': teto > 4 ? 'end' : 'start'}, `teto ${perfil.toLowerCase()}`));
-  for (let i = 0; i <= 5; i++) g.append(svg('line', { x1: x(i), x2: x(i), y1: Y + 9, y2: Y + 15, stroke: claro ? '#C9D9E8' : 'var(--tinta2)' }), svg('text', { x: x(i), y: Y + 31, 'text-anchor': 'middle'}, i));
-  const px = x(risco); g.append(svg('line', { x1: Math.max(12, px - 26), x2: Math.min(W - 12, px + 26), y1: 8, y2: 8, stroke: fio, 'stroke-width': 3, 'stroke-linecap': 'round' }), svg('line', { x1: px, x2: px, y1: 8, y2: 70, stroke: fio, 'stroke-width': 1.5 }), svg('path', { d: `M${px - 10} 70h20v9l-10 33-10-33z`, fill: claro ? '#D9A441' : 'var(--latao)', stroke: claro ? '#173B63' : 'var(--folha)', 'stroke-width': 2 }));
+  if (teto) g.append(svg('rect', { x: x(0), y: Y - 5, width: x(teto) - x(0), height: 10, rx: 3, fill: claro ? '#8CC9AC' : 'var(--teto)' }), svg('line', { x1: x(teto), x2: x(teto), y1: Y - 20, y2: Y + 12, stroke: linha, 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }), svg('text', { x: teto > 4 ? x(teto) - 7 : x(teto) + 7, y: Y - 13, 'text-anchor': teto > 4 ? 'end' : 'start'}, `teto ${perfil.toLowerCase()}`));
+  for (let i = 0; i <= 5; i++) g.append(svg('line', { x1: x(i), x2: x(i), y1: Y + 9, y2: Y + 15, stroke: claro ? '#C3DCD1' : 'var(--tinta2)' }), svg('text', { x: x(i), y: Y + 31, 'text-anchor': 'middle'}, i));
+  const px = x(risco), ouro = claro ? '#E0A53A' : 'var(--ouro)', borda = claro ? '#1D3B35' : 'var(--folha)';
+  g.append(svg('path', { d: `M${px - 7} 76h14l-7 ${Y - 8 - 76}z`, fill: linha }),
+    svg('circle', { cx: px, cy: 52, r: 22, fill: ouro, stroke: borda, 'stroke-width': 3 }),
+    svg('circle', { cx: px, cy: 52, r: 14, fill: 'none', stroke: borda, 'stroke-width': 2, opacity: 0.55 }),
+    svg('text', { x: px, y: 57, 'text-anchor': 'middle', class: 'forte moeda' }, dec(risco, 1)));
   if (claro) return g;
   return h('div', { class: 'pilha j' }, h('p', null, h('strong', null, `Risco ${dec(risco, 2)} de 5${teto ? dentro ? ', dentro do teto' : ', acima do teto' : ''}`)), g);
 }

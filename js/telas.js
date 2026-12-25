@@ -1,4 +1,4 @@
-import { h, brl, brl0, dec, pct, dia, mesNome, plural, toast, campo, janela, confirmar, baixar, barras, colunas, prumo, tabela } from './ui.js';
+import { h, brl, brl0, dec, pct, dia, mesNome, plural, toast, campo, janela, confirmar, baixar, barras, colunas, medidor, tabela } from './ui.js';
 import { SPECIAL, CLASSES, RECEITA, uid, normalizeState } from './state.js';
 import { readFile, csvToStatement, parseMoney, plain } from './parsers.js';
 import * as F from './finance.js'; import * as R from './profile.js'; import { sealBackup, openBackup, openVaultCopy } from './crypto.js';
@@ -53,7 +53,7 @@ function visao(app, t) {
   if (avisos.length) pilha.append(h('ul', { class: 'pilha j' }, avisos.map(([m, b, f]) => h('li', { class: 'nota aviso linha' }, h('span', { style: { flex: '1 1 260px' } }, m), h('button', { class: 'bt', onclick: f }, b)))));
   const dir = h('div', { class: 'pilha' });
   if (s.tx.length) { const ms = F.months(s).filter(m => m <= app.mes).slice(-6); dir.append(folha('Receitas e gastos', colunas(ms.map(m => { const x = F.summary(s, m); return { ym: m, a: x.income, b: x.spend }; }), 'Receitas', 'Gastos'))); }
-  if (s.assets.length) dir.append(folha('Carteira e perfil', h('p', null, `${brl(p.total)} investidos.`), prumo({ risco: p.risk, teto: av && R.PROFILES[av.id].cap, perfil: av && R.PROFILES[av.id].name }), tip.spend > 0 && h('p', { class: 'mudo' }, p.liquid ? `O que tem liquidez imediata cobre ${dec(p.liquid / tip.spend)} meses de gastos.` : 'Nenhum investimento marcado com liquidez imediata.'), h('div', null, irBt(app, 'relatorio', 'Ver relatório completo'))));
+  if (s.assets.length) dir.append(folha('Carteira e perfil', h('p', null, `${brl(p.total)} investidos.`), medidor({ risco: p.risk, teto: av && R.PROFILES[av.id].cap, perfil: av && R.PROFILES[av.id].name }), tip.spend > 0 && h('p', { class: 'mudo' }, p.liquid ? `O que tem liquidez imediata cobre ${dec(p.liquid / tip.spend)} meses de gastos.` : 'Nenhum investimento marcado com liquidez imediata.'), h('div', null, irBt(app, 'relatorio', 'Ver relatório completo'))));
   pilha.append(h('div', { class: s.tx.length ? 'duas' : 'pilha' }, s.tx.length && folha('Gastos por centro de custo', sm.spend || Object.keys(sm.byCenter).length ? gastos(app, sm) : h('p', { class: 'mudo' }, 'Nenhum gasto neste mês.')), dir));
   return [...out.filter(Boolean), pilha];
 }
@@ -199,7 +199,7 @@ function relatorio(app, t) {
 
   if (s.assets.length) {
     const fx = av && R.RANGES[av.id], cls = [...new Set([...p.byClass.map(c => c.cls), ...Object.keys(fx || {})])], itens = cls.map(c => { const e = p.byClass.find(x => x.cls === c), v = e?.pct || 0, f = fx?.[c]; return { nome: CLASSES[c], valor: v, faixa: f, texto: pct(v), dica: `${CLASSES[c]}: ${pct(v)}, ${brl(e?.value || 0)}${f ? `\nReferências: ${f[0] === f[1] ? pct(f[0]) : `${dec(f[0])}% a ${dec(f[1])}%`}` : ''}` }; }).sort((a, b) => b.valor - a.valor), fixa = p.byClass.filter(c => ['posfixado', 'prefixado', 'ipca'].includes(c.cls)).reduce((a, c) => a + c.pct, 0);
-    out.append(h('div', { class: 'duas' }, folha('Risco da carteira e teto do perfil', prumo({ risco: p.risk, teto: P?.cap, perfil: P?.name }), h('p', { class: 'mudo peq' }, 'O risco é a média ponderada das classes. As notas por classe são estimativa interna; os tetos de 1,5, 3 e 5 são os da ANBIMA.')),
+    out.append(h('div', { class: 'duas' }, folha('Risco da carteira e teto do perfil', medidor({ risco: p.risk, teto: P?.cap, perfil: P?.name }), h('p', { class: 'mudo peq' }, 'O risco é a média ponderada das classes. As notas por classe são estimativa interna; os tetos de 1,5, 3 e 5 são os da ANBIMA.')),
       folha(av ? 'Sua carteira e carteiras publicadas' : 'Composição da carteira', fx && h('div', { class: 'legenda' }, h('span', null, h('i'), 'Sua carteira'), h('span', null, h('i', { class: 'f' }), `Faixa publicada para o perfil ${P.name.toLowerCase()}`)), barras(itens, Math.max(1, ...itens.map(i => Math.max(i.valor, i.faixa?.[1] || 0)))), av && h('p', null, `Renda fixa: ${pct(fixa)} da sua carteira. Referência publicada pela Genial para o perfil: ${R.FIXED_TOTAL[av.id].join('% a ')}%.`), fx && tabela(['Classe', 'Sua carteira', 'Publicado'], itens.map(i => [i.nome, i.texto, i.faixa ? `${dec(i.faixa[0])}% a ${dec(i.faixa[1])}%` : 'sem referência'])), av && h('p', { class: 'mudo peq' }, 'As casas divergem bastante. A faixa mostra o menor e o maior valor encontrados, não uma meta. Fontes: ', R.SOURCES.map(([n, u], i) => [i ? '; ' : '', link(n, u)]), '.'))));
   }
   if (av) { const sc = R.studyClasses(av.id), sim = sc.filter(c => c.fits), nao = sc.filter(c => !c.fits);
