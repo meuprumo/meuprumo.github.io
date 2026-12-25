@@ -148,3 +148,52 @@ test('troca de espaço não perde gravação pendente e restaurar cópia antiga 
   await s2.leaveGroup(gid); assert.equal(s2.groups.length, 0); assert.equal(s2.active, '');
 });
 test('modo local não oferece compartilhamento', async () => { const s = new Session(new Mem()); s.backend.shared = false; await s.signUp(E, PW); await assert.rejects(s.createGroup('Casa'), /nuvem/); });
+
+/* ---------- Planejamento do mês e ferramentas ---------- */
+import * as PL from '../js/plano.js';
+const comDados = async () => { const s = emptyState(), [st] = await P.readFile('e.ofx', file('extrato-exemplo.ofx')); load(s, st); return s; };
+test('plano e ferramentas sobrevivem à normalização (cópia restaurada ou cofre antigo)', () => {
+  const s = emptyState(); s.plan = { method: 'kakebo', income: 500000, save: 80000, maps: { kakebo: { lazer: 'cultura' } }, amounts: { envelopes: { lazer: 30000 } }, notes: { '2026-11': 'menos delivery' } };
+  s.tools.debts.push({ id: 'd1', name: 'Cartão', balance: 100000, rate: 1200, min: 10000 }); s.tools.desafio = { start: '2026-01-05', base: 500, reverse: true, done: [1, 2] };
+  const n = normalizeState(JSON.parse(JSON.stringify(s)));
+  assert.deepEqual(n.plan, s.plan); assert.deepEqual(n.tools, s.tools);
+  const velho = normalizeState({ tx: [] }); assert.equal(velho.plan.method, ''); assert.deepEqual(velho.tools.debts, []);
+  const ruim = normalizeState({ plan: { method: 'x', income: -5, maps: { kakebo: { inexistente: 'cultura', lazer: 'hack' } } }, tools: { debts: [{ balance: 'a' }], desafio: { done: [0, 53, 3, 3] } } });
+  assert.equal(ruim.plan.method, ''); assert.equal(ruim.plan.income, 0); assert.deepEqual(ruim.plan.maps.kakebo, {}); assert.deepEqual(ruim.tools.debts, []); assert.deepEqual(ruim.tools.desafio.done, [3]);
+});
+test('kakebo: grupos e semanas somam o gasto do mês; meta reduz o disponível', async () => {
+  const s = await comDados(), ym = F.months(s).at(-1); s.plan.method = 'kakebo'; s.plan.save = 50000;
+  const r = PL.planoDoMes(s, ym), sm = F.summary(s, ym);
+  assert.equal(r.linhas.reduce((a, l) => a + l.real, 0), sm.spend);
+  assert.equal(r.semanas.flatMap(w => Object.values(w)).reduce((a, b) => a + b, 0), sm.spend);
+  assert.equal(r.disponivel, r.renda.valor - 50000); assert.equal(r.resta, r.disponivel - sm.spend);
+  s.plan.maps.kakebo = { moradia: 'extras' }; const r2 = PL.planoDoMes(s, ym); assert.equal(r2.linhas.find(l => l.chave === 'extras').real, (sm.byCenter.moradia || 0) + (sm.byCenter.outros || 0));
+  assert.equal(PL.semanaDoMes('2026-12-31'), 3); assert.equal(PL.semanaDoMes('2026-12-08'), 1);
+});
+test('50/30/20 e seis potes: alvos pela renda, sobra conta como poupança', async () => {
+  const s = await comDados(), ym = F.months(s).at(-1), sm = F.summary(s, ym);
+  const r = PL.planoDoMes(s, ym, 'r503020'); assert.deepEqual(r.linhas.map(l => l.alvo), [0.5, 0.3, 0.2].map(p => Math.round(sm.income * p)));
+  assert.equal(r.linhas.find(l => l.sobra).real, Math.max(0, sm.income - sm.spend));
+  s.plan.income = 1000000; const p = PL.planoDoMes(s, ym, 'potes'); assert.equal(p.linhas.reduce((a, l) => a + l.alvo, 0), 1000000); assert.equal(p.renda.origem, 'informada');
+});
+test('base zero e envelopes: falta distribuir e gastos fora dos envelopes', async () => {
+  const s = await comDados(), ym = F.months(s).at(-1), sm = F.summary(s, ym); s.plan.income = 600000;
+  s.plan.amounts.basezero = { moradia: 200000, alimentacao: 100000, _poupar: 100000 }; const b = PL.planoDoMes(s, ym, 'basezero');
+  assert.equal(b.planejado, 400000); assert.equal(b.falta, 200000);
+  s.plan.amounts.envelopes = { alimentacao: 50000 }; const e = PL.planoDoMes(s, ym, 'envelopes');
+  assert.equal(e.linhas.length, 1); assert.equal(e.fora, sm.spend - (sm.byCenter.alimentacao || 0));
+  const sug = PL.sugestaoPorCentro(s, '2099-01'); assert.ok(Object.values(sug).every(v => v % 1000 === 0 && v > 0));
+});
+test('dívidas: avalanche nunca paga mais juros; parcela que não cobre os juros não quita', () => {
+  const ds = [{ id: 'a', name: 'A', balance: 300000, rate: 1200, min: 15000 }, { id: 'b', name: 'B', balance: 800000, rate: 350, min: 40000 }, { id: 'c', name: 'C', balance: 90000, rate: 600, min: 9000 }];
+  const bn = PL.simulaDividas(ds, 30000, 'bola'), av = PL.simulaDividas(ds, 30000, 'avalanche');
+  assert.ok(bn.ok && av.ok); assert.ok(av.juros <= bn.juros); assert.equal(bn.ordem[0].id, 'c'); assert.equal(av.ordem[0].id, 'a');
+  assert.equal(bn.total, ds.reduce((s, d) => s + d.balance, 0) + bn.juros);
+  const uma = PL.simulaDividas([{ id: 'x', name: 'X', balance: 100000, rate: 0, min: 25000 }], 0, 'bola'); assert.equal(uma.meses, 4); assert.equal(uma.juros, 0);
+  const ruim = { id: 'r', name: 'R', balance: 500000, rate: 1500, min: 10000 }; assert.ok(PL.minimoInsuficiente(ruim)); assert.equal(PL.simulaDividas([ruim], 0, 'bola').ok, false);
+});
+test('desafio das 52 semanas: total, ordem invertida e semanas atrasadas', () => {
+  assert.equal(PL.desafio({ base: 100, reverse: false, done: [], start: '' }).total, 137800);
+  const d = { base: 500, reverse: true, done: [1, 2], start: '2026-01-01' }, r = PL.desafio(d, new Date('2026-01-20T12:00:00'));
+  assert.equal(r.guardado, 500 * (52 + 51)); assert.equal(r.atual, 3); assert.equal(r.atrasadas, 1);
+});

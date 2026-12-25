@@ -3,6 +3,7 @@ import { SPECIAL, CLASSES, RECEITA, uid, normalizeState } from './state.js';
 import { readFile, csvToStatement, parseMoney, plain } from './parsers.js';
 import * as F from './finance.js'; import * as R from './profile.js'; import { sealBackup, openBackup } from './crypto.js';
 import { senhaValida, mostrarChave, recomecar } from './app.js';
+import { PLANEJAR } from './planejar.js';
 
 const cab = (t, ...a) => h('div', { class: 'cab' }, h('h1', null, t), a.some(Boolean) && h('div', { class: 'acoes' }, a.filter(Boolean)));
 const folha = (t, ...k) => h('section', { class: 'folha pilha' }, t && h('h2', null, t), k);
@@ -266,4 +267,4 @@ async function exemplo(app) {
   } catch { toast('Não consegui carregar o exemplo.', true); }
 }
 
-export const TELAS = { visao: ['Visão geral', visao], relatorio: ['Relatório', relatorio], lancamentos: ['Lançamentos', lancamentos], importar: ['Importar arquivos', importar], centros: ['Centros de custo', centros], carteira: ['Carteira', carteira], perfil: ['Perfil do investidor', perfil], conta: ['Segurança e dados', conta] };
+export const TELAS = { visao: ['Visão geral', visao], relatorio: ['Relatório', relatorio], lancamentos: ['Lançamentos', lancamentos], importar: ['Importar arquivos', importar], centros: ['Centros de custo', centros], carteira: ['Carteira', carteira], perfil: ['Perfil do investidor', perfil], conta: ['Segurança e dados', conta], ...PLANEJAR };

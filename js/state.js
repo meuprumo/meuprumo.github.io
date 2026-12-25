@@ -9,7 +9,10 @@ export const CLASSES = {
   etf: 'ETFs', acoes: 'Ações', exterior: 'Exterior e BDRs', cripto: 'Criptoativos', outros: 'Outros',
 };
 export const uid = () => crypto.randomUUID();
-export const emptyState = () => ({ schema: 1, demo: false, centers: DEFAULT_CENTERS.map(c => ({ ...c })), rules: [], tx: [], accounts: [], imports: [], assets: [], profile: null, consent: null, backupAt: '', groups: [] });
+export const emptyState = () => ({ schema: 1, demo: false, centers: DEFAULT_CENTERS.map(c => ({ ...c })), rules: [], tx: [], accounts: [], imports: [], assets: [], profile: null, consent: null, backupAt: '', groups: [], plan: emptyPlan(), tools: emptyTools() });
+export const emptyPlan = () => ({ method: '', income: 0, save: 0, maps: {}, amounts: {}, notes: {} });
+export const emptyTools = () => ({ debts: [], extra: 0, desafio: { start: '', base: 100, reverse: false, done: [] } });
+const METODOS = ['kakebo', 'r503020', 'basezero', 'envelopes', 'potes'], GRUPOS = ['sobrevivencia', 'opcionais', 'cultura', 'extras', 'necessidades', 'desejos', 'educacao', 'diversao', 'doacao'];
 
 const S = (v, n = 300) => typeof v === 'string' ? v.slice(0, n) : '';
 const D = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
@@ -34,6 +37,16 @@ export function normalizeState(o) {
   s.backupAt = S(o.backupAt, 40);
   // Grupos de finanças compartilhadas: só existem no cofre pessoal (a chave do grupo é segredo de cada membro).
   s.groups = L(o.groups).map(g => ({ id: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(g.id) ? g.id : '', name: S(g.name, 60) || 'Grupo', key: /^[A-Za-z0-9+/]{43}=$/.test(g.key) ? g.key : '' })).filter((g, i, a) => g.id && g.key && a.findIndex(x => x.id === g.id) === i);
+  // Planejamento do mês e ferramentas (ficam no cofre cifrado, como o resto).
+  const P = o.plan && typeof o.plan === 'object' ? o.plan : {}, V = v => Number.isSafeInteger(v) && v >= 0 && v < 1e12 ? v : 0, obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {};
+  const centros = new Set(s.centers.map(c => c.id));
+  s.plan = { method: METODOS.includes(P.method) ? P.method : '', income: V(P.income), save: V(P.save),
+    maps: Object.fromEntries(Object.entries(obj(P.maps)).filter(([m]) => METODOS.includes(m)).map(([m, x]) => [m, Object.fromEntries(Object.entries(obj(x)).filter(([c, g]) => centros.has(c) && GRUPOS.includes(g)))])),
+    amounts: Object.fromEntries(Object.entries(obj(P.amounts)).filter(([m]) => m === 'basezero' || m === 'envelopes').map(([m, x]) => [m, Object.fromEntries(Object.entries(obj(x)).filter(([c, v]) => (centros.has(c) || c === '_poupar') && V(v) > 0))])),
+    notes: Object.fromEntries(Object.entries(obj(P.notes)).filter(([k, v]) => /^\d{4}-\d{2}$/.test(k) && typeof v === 'string' && v.trim()).sort().slice(-24).map(([k, v]) => [k, v.slice(0, 2000)])) };
+  const T = obj(o.tools), DS = obj(T.desafio);
+  s.tools = { debts: L(T.debts).map(d => ({ id: S(d.id, 60) || uid(), name: S(d.name, 60) || 'Dívida', balance: V(d.balance), rate: Number.isInteger(d.rate) && d.rate >= 0 && d.rate <= 10000 ? d.rate : 0, min: V(d.min) })).filter(d => d.balance > 0).slice(0, 30), extra: V(T.extra),
+    desafio: { start: D(DS.start), base: V(DS.base) || 100, reverse: DS.reverse === true, done: [...new Set(Array.isArray(DS.done) ? DS.done.filter(n => Number.isInteger(n) && n >= 1 && n <= 52) : [])].sort((a, b) => a - b) } };
   if (o.consent) s.consent = { version: S(o.consent.version, 20), date: S(o.consent.date, 40) };
   return s;
 }

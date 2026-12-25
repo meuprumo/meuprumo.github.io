@@ -1,12 +1,23 @@
 import { makeBackend } from './backend.js'; import { Session } from './session.js'; import { LOCK_MINUTES } from './config.js';
-import { h, svg, toast, campo, icone, prumo, janela, confirmar, some } from './ui.js'; import { TELAS } from './telas.js'; import { summary, months } from './finance.js';
+import { h, svg, toast, campo, icone, prumo, janela, confirmar, some } from './ui.js'; import { TELAS } from './telas.js'; import { passoAPasso } from './planejar.js'; import { summary, months } from './finance.js';
 
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error('O Prumo não abre dentro de outra página.'); }
 const root = document.getElementById('app'), backend = makeBackend();
 let s = null, status = '', timer, retry;
 export const app = { get state() { return s.state; }, get session() { return s; }, mes: '', filtro: '', periodo: '', params: {}, ir(t, p = {}) { app.params = p; if (location.hash === '#' + t) tela(); else location.hash = t; }, salvar() { s.save(); tela(); }, tela, sair };
 
-const GRUPOS = [['Acompanhar', [['visao', 'Visão geral', 'painel'], ['relatorio', 'Relatório', 'relatorio']]], ['Dinheiro', [['lancamentos', 'Lançamentos', 'lista'], ['importar', 'Importar arquivos', 'importar'], ['centros', 'Centros de custo', 'centros']]], ['Investimentos', [['carteira', 'Carteira', 'carteira'], ['perfil', 'Perfil do investidor', 'perfil']]], ['Conta', [['conta', 'Segurança e dados', 'cadeado']]]];
+const GRUPOS = [['Acompanhar', [['visao', 'Visão geral', 'painel'], ['relatorio', 'Relatório', 'relatorio']]], ['Planejar', [['plano', 'Planejamento do mês', 'plano'], ['ferramentas', 'Ferramentas', 'ferramentas']]], ['Dinheiro', [['lancamentos', 'Lançamentos', 'lista'], ['importar', 'Importar arquivos', 'importar'], ['centros', 'Centros de custo', 'centros']]], ['Investimentos', [['carteira', 'Carteira', 'carteira'], ['perfil', 'Perfil do investidor', 'perfil']]], ['Conta e ajuda', [['conta', 'Segurança e dados', 'cadeado'], ['ajuda', 'Como usar', 'ajuda'], ['sobre', 'Sobre', 'sobre']]]];
+
+/* ---------- Aparência: automático (segue o celular), claro ou escuro. Fica só neste aparelho. ---------- */
+const TEMAS = { auto: 'Automático', claro: 'Claro', escuro: 'Escuro' };
+const lerTema = () => { try { return TEMAS[localStorage.getItem('prumo-tema')] ? localStorage.getItem('prumo-tema') : 'auto'; } catch { return 'auto'; } };
+function aplicaTema(t = lerTema()) {
+  document.documentElement.dataset.tema = t;
+  const escuro = t === 'escuro' || (t === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', escuro ? '#0A1320' : '#173B63');
+}
+aplicaTema(); matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => aplicaTema());
+const seletorTema = () => h('label', { class: 'tema' }, icone('tema'), h('span', null, 'Aparência'), h('select', { id: 'tema', value: lerTema(), onchange: e => { try { localStorage.setItem('prumo-tema', e.target.value); } catch {} aplicaTema(e.target.value); } }, Object.entries(TEMAS).map(([k, n]) => h('option', { value: k }, n))));
 
 function tela() {
   if (!s?.state) return;
@@ -17,7 +28,7 @@ function tela() {
   const espaco = s.groups.length > 0 && h('label', { class: 'espaco' }, h('span', null, 'Finanças'), h('select', { id: 'espaco', value: s.active, onchange: e => trocaEspaco(e.target.value) }, h('option', { value: '' }, 'Pessoal'), s.groups.map(g => h('option', { value: g.id }, g.name))));
   const lado = h('nav', { class: 'lado', id: 'menu', 'aria-label': 'Menu principal' }, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Prumo'), espaco,
     GRUPOS.map(([g, it]) => h('div', { class: 'grupo' }, h('h2', null, g), it.map(([k, n, ic]) => h('a', { href: '#' + k, 'aria-current': k === id && 'page', onclick: () => { app.params = {}; root.classList.remove('aberto'); if (k === id) tela(); } }, icone(ic), n, k === 'lancamentos' && rev > 0 && h('span', { class: 'selo', title: 'Lançamentos para revisar' }, rev, h('span', { class: 'vh' }, ' para revisar')))))),
-    h('footer', null, h('span', null, s.email), h('span', { id: 'status' }, status), h('button', { onclick: () => sairPedido() }, backend.remote ? 'Sair' : 'Trancar')));
+    h('footer', null, seletorTema(), h('span', null, s.email), h('span', { id: 'status' }, status), h('button', { onclick: () => sairPedido() }, backend.remote ? 'Sair' : 'Trancar')));
   const [titulo, fn] = TELAS[id], main = h('main', { tabindex: -1 }); main.append(...[fn(app, titulo)].flat());
   root.replaceChildren(h('div', { class: 'topo' }, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Prumo'), s.active && h('span', { class: 'espaco-topo' }, s.spaceName), h('button', { 'aria-controls': 'menu', onclick: () => root.classList.toggle('aberto') }, 'Menu')), h('div', { class: 'veu', onclick: () => root.classList.remove('aberto') }), h('div', { class: 'casca' }, lado, main));
   root.dataset.tela = id; document.title = `${titulo} | Prumo`; scrollTo(0, same ? y : 0);
@@ -48,6 +59,7 @@ function abrir(novo) {
   s.onStatus = (k, m) => { status = k === 'salvando' ? 'Salvando…' : k === 'salvo' ? (backend.remote ? 'Salvo na nuvem' : 'Salvo neste navegador') : 'Não foi salvo'; const el = document.getElementById('status'); if (el) el.textContent = status; if (k === 'erro') { toast(`${m} A última alteração ainda não foi salva. Vou tentar de novo em 30 segundos.`, true); clearTimeout(retry); retry = setTimeout(() => { if (s?.dirty && !s.pending) s.save(); }, 30000); } };
   s.onConflict = () => { tela(); toast('Os dados mudaram em outro aparelho ou aba. Carreguei a versão mais nova; refaça a última alteração.', true); };
   if (!location.hash) history.replaceState(null, '', '#visao'); tela(); vigia();
+  setTimeout(() => { if (s?.state && !document.querySelector('dialog[open]')) passoAPasso(false); }, 300); // uma vez por aparelho
   if (!backend.remote) navigator.storage?.persist?.().catch(() => {}); // pede ao navegador para não apagar o cofre sozinho
 }
 

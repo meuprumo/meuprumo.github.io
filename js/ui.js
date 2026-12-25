@@ -5,6 +5,7 @@ function build(el, props, kids) {
     if (v == null || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'style') Object.assign(el.style, v);
+    else if ((k === 'fill' || k === 'stroke') && String(v).startsWith('var(')) el.style[k] = v; // cores do tema (claro/escuro) só entram pelo estilo
     else if (k === 'value') el.value = v;
     else if (k === 'checked' || k === 'selected') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
@@ -40,7 +41,7 @@ export function janela(titulo, corpo, { ok = 'Salvar', perigo, onOk, cancelar = 
 export const confirmar = (t, texto, ok, perigo = true) => janela(t, h('p', null, texto), { ok, perigo });
 export function baixar(nome, texto, tipo) { const u = URL.createObjectURL(new Blob([texto], { type: tipo })), a = h('a', { href: u, download: nome }); a.click(); setTimeout(() => URL.revokeObjectURL(u), 5000); }
 
-const P = { painel: 'M3 13h6V3H3zM11 17h6V9h-6zM3 17h6v-2H3zM11 7h6V3h-6z', relatorio: 'M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 14h5', lista: 'M3 5h14M3 10h14M3 15h14', importar: 'M10 3v9M6 8.500l4 4 4-4M3 16h14', centros: 'M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z', carteira: 'M3 6h14v11H3zM7 6V3h6v3M3 11h14', perfil: 'M4 4h12M10 4v6M7 10h6v2l-3 6-3-6z', cadeado: 'M4 9h12v8H4zM6.500 9V6.500a3.500 3.500 0 0 1 7 0V9' };
+const P = { painel: 'M3 13h6V3H3zM11 17h6V9h-6zM3 17h6v-2H3zM11 7h6V3h-6z', relatorio: 'M5 2h7l4 4v12H5zM12 2v4h4M8 10h5M8 14h5', lista: 'M3 5h14M3 10h14M3 15h14', importar: 'M10 3v9M6 8.500l4 4 4-4M3 16h14', centros: 'M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z', carteira: 'M3 6h14v11H3zM7 6V3h6v3M3 11h14', perfil: 'M4 4h12M10 4v6M7 10h6v2l-3 6-3-6z', cadeado: 'M4 9h12v8H4zM6.500 9V6.500a3.500 3.500 0 0 1 7 0V9', plano: 'M3 5h14v12H3zM3 9h14M7 3v4M13 3v4M6 12h2M9 12h2M12 12h2M6 15h2', ferramentas: 'M12.500 3.500a3.500 3.500 0 0 0-3.300 4.700L3.500 13.900a1.500 1.500 0 0 0 2.100 2.100l5.700-5.700a3.500 3.500 0 0 0 4.700-3.300l-2 2-2-.5-.5-2z', ajuda: 'M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM7.800 7.500a2.300 2.300 0 0 1 4.400 1c0 1.500-2.200 1.800-2.200 3.300M10 14.300v.2', sobre: 'M10 18a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM10 9v5M10 6.200v.2', tema: 'M10 3a7 7 0 1 0 7 7 5.500 5.500 0 0 1-7-7z' };
 export const icone = n => svg('svg', { viewBox: '0 0 20 20', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round', 'aria-hidden': 'true' }, svg('path', { d: P[n] }));
 
 /* ---------- Gráficos ---------- */
@@ -58,9 +59,9 @@ export function colunas(dados, nA, nB) {
   const W = innerWidth < 640 ? 330 : 520, H = 210, L = 52, B = 26, T = 8, top = Math.max(1, ...dados.flatMap(d => [d.a, d.b])) / 100, p = 10 ** Math.floor(Math.log10(top)), step = [1, 2, 2.5, 5, 10].map(m => m * p / 2).find(s => s * 4 >= top) || p * 5, max = step * Math.ceil(top / step);
   const y = v => T + (H - T - B) * (1 - Math.max(0, v) / 100 / max), slot = (W - L) / dados.length, w = Math.min(22, slot / 2 - 5);
   const g = svg('svg', { class: 'graf', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `${nA} e ${nB} por mês` });
-  for (let v = 0; v <= max + 1e-6; v += step) g.append(svg('line', { x1: L, x2: W, y1: y(v * 100), y2: y(v * 100), stroke: '#D5DEE5' }), svg('text', { x: L - 8, y: y(v * 100) + 4, 'text-anchor': 'end' }, v >= 1000 ? dec(v / 1000) + ' mil' : dec(v, 0)));
+  for (let v = 0; v <= max + 1e-6; v += step) g.append(svg('line', { x1: L, x2: W, y1: y(v * 100), y2: y(v * 100), stroke: 'var(--linha)' }), svg('text', { x: L - 8, y: y(v * 100) + 4, 'text-anchor': 'end' }, v >= 1000 ? dec(v / 1000) + ' mil' : dec(v, 0)));
   const bar = (x, v, c) => { const t = y(v), b = y(0), r = Math.min(4, b - t); return b - t < 0.5 ? null : svg('path', { d: `M${x} ${b}V${t + r}q0 ${-r} ${r} ${-r}h${w - 2 * r}q${r} 0 ${r} ${r}V${b}z`, fill: c }); };
-  dados.forEach((d, i) => { const cx = L + slot * (i + 0.5), n = [d.a, d.b].map((v, k) => bar(k ? cx + 1 : cx - w - 1, v, k ? '#B87A12' : '#1F5FA8')).filter(Boolean);
+  dados.forEach((d, i) => { const cx = L + slot * (i + 0.5), n = [d.a, d.b].map((v, k) => bar(k ? cx + 1 : cx - w - 1, v, k ? 'var(--latao)' : 'var(--traco)')).filter(Boolean);
     g.append(svg('g', { tabindex: 0, ...comDica(`${mesNome(d.ym)}\n${nA}: ${brl(d.a)}\n${nB}: ${brl(d.b)}`) }, svg('rect', { x: cx - slot / 2, y: 0, width: slot, height: H, fill: 'transparent' }), ...n, svg('text', { x: cx, y: H - 7, 'text-anchor': 'middle' }, new Date(d.ym + '-15T12:00').toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '')))); });
   return h('div', { class: 'pilha j' }, h('div', { class: 'legenda' }, h('span', null, h('i'), nA), h('span', null, h('i', { class: 'b' }), nB)), g, tabela(['Mês', nA, nB], dados.map(d => [mesNome(d.ym), brl(d.a), brl(d.b)])));
 }
@@ -68,12 +69,12 @@ export const tabela = (cols, linhas) => h('details', { class: 'nao-print' }, h('
 
 /** O prumo: o fio pende sobre a escala de risco e mostra se a carteira está dentro do teto do perfil. */
 export function prumo({ risco, teto, perfil, claro }) {
-  const W = innerWidth < 640 ? 330 : 520, x = v => 24 + (v - 0) / 5 * (W - 48), Y = 118, fio = claro ? '#fff' : '#15293C', dentro = teto == null || risco <= teto;
+  const W = innerWidth < 640 ? 330 : 520, x = v => 24 + (v - 0) / 5 * (W - 48), Y = 118, fio = claro ? '#fff' : 'var(--tinta)', dentro = teto == null || risco <= teto;
   const g = svg('svg', { class: 'graf' + (claro ? ' claro' : ''), viewBox: `0 0 ${W} 164`, role: 'img', 'aria-label': `Risco da carteira ${dec(risco, 2)} em escala até 5${teto ? `; teto do perfil ${perfil}: ${dec(teto)}` : ''}` });
-  g.append(svg('rect', { x: x(0), y: Y - 5, width: x(5) - x(0), height: 10, rx: 3, fill: claro ? '#ffffff26' : '#E1E8EE' }));
-  if (teto) g.append(svg('rect', { x: x(0), y: Y - 5, width: x(teto) - x(0), height: 10, rx: 3, fill: claro ? '#8DB9E8' : '#8FB6DF' }), svg('line', { x1: x(teto), x2: x(teto), y1: Y - 20, y2: Y + 12, stroke: fio, 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }), svg('text', { x: teto > 4 ? x(teto) - 7 : x(teto) + 7, y: Y - 13, 'text-anchor': teto > 4 ? 'end' : 'start'}, `teto ${perfil.toLowerCase()}`));
-  for (let i = 0; i <= 5; i++) g.append(svg('line', { x1: x(i), x2: x(i), y1: Y + 9, y2: Y + 15, stroke: claro ? '#C9D9E8' : '#526779' }), svg('text', { x: x(i), y: Y + 31, 'text-anchor': 'middle'}, i));
-  const px = x(risco); g.append(svg('line', { x1: Math.max(12, px - 26), x2: Math.min(W - 12, px + 26), y1: 8, y2: 8, stroke: fio, 'stroke-width': 3, 'stroke-linecap': 'round' }), svg('line', { x1: px, x2: px, y1: 8, y2: 70, stroke: fio, 'stroke-width': 1.5 }), svg('path', { d: `M${px - 10} 70h20v9l-10 33-10-33z`, fill: claro ? '#D9A441' : '#B87A12', stroke: claro ? '#173B63' : '#fff', 'stroke-width': 2 }));
+  g.append(svg('rect', { x: x(0), y: Y - 5, width: x(5) - x(0), height: 10, rx: 3, fill: claro ? '#ffffff26' : 'var(--trilho)' }));
+  if (teto) g.append(svg('rect', { x: x(0), y: Y - 5, width: x(teto) - x(0), height: 10, rx: 3, fill: claro ? '#8DB9E8' : 'var(--teto)' }), svg('line', { x1: x(teto), x2: x(teto), y1: Y - 20, y2: Y + 12, stroke: fio, 'stroke-width': 1.5, 'stroke-dasharray': '6 4' }), svg('text', { x: teto > 4 ? x(teto) - 7 : x(teto) + 7, y: Y - 13, 'text-anchor': teto > 4 ? 'end' : 'start'}, `teto ${perfil.toLowerCase()}`));
+  for (let i = 0; i <= 5; i++) g.append(svg('line', { x1: x(i), x2: x(i), y1: Y + 9, y2: Y + 15, stroke: claro ? '#C9D9E8' : 'var(--tinta2)' }), svg('text', { x: x(i), y: Y + 31, 'text-anchor': 'middle'}, i));
+  const px = x(risco); g.append(svg('line', { x1: Math.max(12, px - 26), x2: Math.min(W - 12, px + 26), y1: 8, y2: 8, stroke: fio, 'stroke-width': 3, 'stroke-linecap': 'round' }), svg('line', { x1: px, x2: px, y1: 8, y2: 70, stroke: fio, 'stroke-width': 1.5 }), svg('path', { d: `M${px - 10} 70h20v9l-10 33-10-33z`, fill: claro ? '#D9A441' : 'var(--latao)', stroke: claro ? '#173B63' : 'var(--folha)', 'stroke-width': 2 }));
   if (claro) return g;
   return h('div', { class: 'pilha j' }, h('p', null, h('strong', null, `Risco ${dec(risco, 2)} de 5${teto ? dentro ? ', dentro do teto' : ', acima do teto' : ''}`)), g);
 }
