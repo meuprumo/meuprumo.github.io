@@ -147,3 +147,50 @@ export function desafio(d, hoje = new Date()) {
   const atrasadas = atual ? Array.from({ length: atual }, (_, i) => i + 1).filter(n => !feitas.has(n)).length : 0;
   return { guardado, total, falta: total - guardado, feitas: feitas.size, atual, atrasadas };
 }
+
+/* ---------- Contas a vencer ---------- */
+const ultimoDia = ym => new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate();
+const somaMes = (ym, n) => { const d = new Date(+ym.slice(0, 4), +ym.slice(5, 7) - 1 + n, 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
+const diasEntre = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+export const hojeLocal = (d = new Date()) => new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+/** Próximo vencimento de cada conta e a situação dela hoje. Mensal: o mês atual, ou o seguinte se já foi paga. */
+export function vencimentos(bills, hoje = hojeLocal()) {
+  const ym = hoje.slice(0, 7);
+  return bills.map(b => {
+    let ref = ym, due;
+    if (b.kind === 'unica') { due = b.date; ref = due.slice(0, 7); }
+    else { if (b.paid.includes(ym)) ref = somaMes(ym, 1); due = `${ref}-${String(Math.min(b.day, ultimoDia(ref))).padStart(2, '0')}`; }
+    const pago = b.paid.includes(ref), dias = diasEntre(hoje, due);
+    const estado = pago ? 'paga' : dias < 0 ? 'atrasada' : dias === 0 ? 'hoje' : dias <= 5 ? 'breve' : 'futura';
+    return { bill: b, due, ref, dias, estado };
+  }).sort((a, b) => ({ atrasada: 0, hoje: 1, breve: 2, futura: 3, paga: 4 })[a.estado] - ({ atrasada: 0, hoje: 1, breve: 2, futura: 3, paga: 4 })[b.estado] || a.due.localeCompare(b.due));
+}
+/** Link para criar o lembrete no Google Agenda (repete todo mês nas contas mensais). Só o nome da conta vai no link. */
+export function linkAgenda(b, due) {
+  const d = due.replace(/-/g, ''), fim = hojeLocal(new Date(new Date(due + 'T12:00:00').getTime() + 864e5)).replace(/-/g, '');
+  const p = new URLSearchParams({ action: 'TEMPLATE', text: `Vence: ${b.name}`, dates: `${d}/${fim}`, details: 'Lembrete criado pelo Prumo.' });
+  if (b.kind === 'mensal') p.set('recur', b.day > 28 ? 'RRULE:FREQ=MONTHLY;BYMONTHDAY=-1' : `RRULE:FREQ=MONTHLY;BYMONTHDAY=${b.day}`);
+  return 'https://calendar.google.com/calendar/render?' + p;
+}
+
+/* ---------- Lançar falando ---------- */
+const NUM = /(?:r\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:[.,](\d{1,2}))?(?:\s*(mil))?(?:\s*(?:reais|real|conto|contos|pila))?(?:\s*e\s*(\d{1,2})\s*centavos)?/i;
+const ENTRADA = /\b(recebi|ganhei|entrou|entraram|caiu|ca[ií]ram|depositaram|sal[aá]rio|reembolso|vendi)\b/i;
+const VAZIAS = new Set('eu gastei gastou paguei pagou comprei comprou recebi ganhei entrou entraram caiu cairam caíram depositaram vendi hoje ontem anteontem de do da dos das no na nos nas em com um uma uns umas o a os as reais real conto contos pila centavos e pra para por mais foi foram mil r$ meu minha'.split(' '));
+/** Transforma uma frase falada em lançamentos: "gastei 68 no mercado e recebi 1.275 de um freela". */
+export function lerFala(texto, hoje = hojeLocal()) {
+  const ontem = hojeLocal(new Date(new Date(hoje + 'T12:00:00').getTime() - 864e5)), antes = hojeLocal(new Date(new Date(hoje + 'T12:00:00').getTime() - 2 * 864e5));
+  const partes = String(texto).replace(/\s+/g, ' ').split(/[;\n]|,(?!\d)|\.(?!\d)|\s+e\s+(?=(?:gastei|paguei|comprei|recebi|ganhei|entrou|caiu|depositaram|vendi|mais|tamb[eé]m|hoje|ontem)\b)|\s+e\s+(?=(?:r\$\s*)?\d)(?!\d{1,2}\s*centavos)/i).map(x => x.trim()).filter(Boolean);
+  const out = []; let dirAnterior = 'out', dataAnterior = hoje;
+  for (const p of partes) {
+    const m = p.match(NUM); if (!m) continue;
+    let v = +m[1].replace(/\./g, '') * 100 + (m[2] ? +m[2].padEnd(2, '0') : 0); if (m[3]) v *= 1000; if (m[4]) v += +m[4];
+    if (!(v > 0)) continue;
+    const dir = ENTRADA.test(p) ? 'in' : /\b(gastei|paguei|comprei|gastou|pagou)\b/i.test(p) ? 'out' : dirAnterior; dirAnterior = dir;
+    const date = /\banteontem\b/i.test(p) ? antes : /\bontem\b/i.test(p) ? ontem : /\bhoje\b/i.test(p) ? hoje : dataAnterior; dataAnterior = date;
+    const palavras = p.replace(m[0], ' ').toLowerCase().replace(/[^\p{L}\d\s]/gu, ' ').split(/\s+/).filter(w => w && !VAZIAS.has(w));
+    const desc = palavras.join(' ').replace(/^./, c => c.toUpperCase()) || (dir === 'in' ? 'Entrada' : 'Gasto');
+    out.push({ date, desc, amount: dir === 'in' ? v : -v });
+  }
+  return out;
+}

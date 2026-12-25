@@ -9,7 +9,7 @@ export const CLASSES = {
   etf: 'ETFs', acoes: 'Ações', exterior: 'Exterior e BDRs', cripto: 'Criptoativos', outros: 'Outros',
 };
 export const uid = () => crypto.randomUUID();
-export const emptyState = () => ({ schema: 1, demo: false, centers: DEFAULT_CENTERS.map(c => ({ ...c })), rules: [], tx: [], accounts: [], imports: [], assets: [], profile: null, consent: null, backupAt: '', groups: [], plan: emptyPlan(), tools: emptyTools() });
+export const emptyState = () => ({ schema: 1, demo: false, centers: DEFAULT_CENTERS.map(c => ({ ...c })), rules: [], tx: [], accounts: [], imports: [], assets: [], profile: null, consent: null, backupAt: '', groups: [], plan: emptyPlan(), tools: emptyTools(), bills: [] });
 export const emptyPlan = () => ({ method: '', income: 0, save: 0, maps: {}, amounts: {}, notes: {} });
 export const emptyTools = () => ({ debts: [], extra: 0, desafio: { start: '', base: 100, reverse: false, done: [] } });
 const METODOS = ['kakebo', 'r503020', 'basezero', 'envelopes', 'potes'], GRUPOS = ['sobrevivencia', 'opcionais', 'cultura', 'extras', 'necessidades', 'desejos', 'educacao', 'diversao', 'doacao'];
@@ -47,6 +47,8 @@ export function normalizeState(o) {
   const T = obj(o.tools), DS = obj(T.desafio);
   s.tools = { debts: L(T.debts).map(d => ({ id: S(d.id, 60) || uid(), name: S(d.name, 60) || 'Dívida', balance: V(d.balance), rate: Number.isInteger(d.rate) && d.rate >= 0 && d.rate <= 10000 ? d.rate : 0, min: V(d.min) })).filter(d => d.balance > 0).slice(0, 30), extra: V(T.extra),
     desafio: { start: D(DS.start), base: V(DS.base) || 100, reverse: DS.reverse === true, done: [...new Set(Array.isArray(DS.done) ? DS.done.filter(n => Number.isInteger(n) && n >= 1 && n <= 52) : [])].sort((a, b) => a - b) } };
+  // Contas a vencer: mensais (dia do mês) ou únicas (data). paid guarda os meses pagos (AAAA-MM).
+  s.bills = L(o.bills).map(b => ({ id: S(b.id, 60) || uid(), name: S(b.name, 60), amount: V(b.amount), kind: b.kind === 'unica' ? 'unica' : 'mensal', day: Number.isInteger(b.day) && b.day >= 1 && b.day <= 31 ? b.day : 1, date: D(b.date), cat: centros.has(b.cat) ? b.cat : '', paid: [...new Set(Array.isArray(b.paid) ? b.paid.filter(m => /^\d{4}-\d{2}$/.test(m)) : [])].sort().slice(-36) })).filter(b => b.name && (b.kind === 'mensal' || b.date)).slice(0, 100);
   if (o.consent) s.consent = { version: S(o.consent.version, 20), date: S(o.consent.date, 40) };
   return s;
 }

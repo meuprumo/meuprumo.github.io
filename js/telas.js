@@ -5,6 +5,7 @@ import * as F from './finance.js'; import * as R from './profile.js'; import { s
 import * as Drive from './drive.js';
 import { senhaValida, mostrarChave, recomecar } from './app.js';
 import { PLANEJAR } from './planejar.js';
+import { DIA, atalhos, avisosContas } from './dia.js';
 
 const cab = (t, ...a) => h('div', { class: 'cab' }, h('h1', null, t), a.some(Boolean) && h('div', { class: 'acoes' }, a.filter(Boolean)));
 const folha = (t, ...k) => h('section', { class: 'folha pilha' }, t && h('h2', null, t), k);
@@ -32,15 +33,16 @@ function lembreteCopia(app) {
 function visao(app, t) {
   const s = app.state;
   if (!s.tx.length && !s.assets.length) return [cab(t), folha('Comece por aqui', h('ol', { class: 'passos', style: { margin: 0, padding: 0 } },
-    h('li', null, h('div', null, h('h3', null, 'Importe o extrato do banco'), h('p', { class: 'mudo peq' }, 'Arquivo OFX ou CSV. Três meses já dão um bom retrato.')), irBt(app, 'importar', 'Importar extrato', 'pri')),
+    h('li', null, h('div', null, h('h3', null, 'Importe o extrato do banco'), h('p', { class: 'mudo peq' }, 'Arquivo OFX, Excel ou CSV. Três meses já dão um bom retrato.')), irBt(app, 'importar', 'Importar extrato', 'pri')),
     h('li', null, h('div', null, h('h3', null, 'Traga a carteira de investimentos'), h('p', { class: 'mudo peq' }, 'Relatório de Posição da B3, planilha modelo ou cadastro manual.')), irBt(app, 'carteira', 'Abrir carteira')),
     h('li', null, h('div', null, h('h3', null, 'Responda o perfil do investidor'), h('p', { class: 'mudo peq' }, 'São 9 perguntas de múltipla escolha.')), irBt(app, 'perfil', 'Responder'))),
     h('div', { class: 'linha' }, h('span', { class: 'mudo' }, 'Quer ver como fica antes?'), h('button', { class: 'bt', onclick: () => exemplo(app) }, 'Explorar com dados fictícios')))];
-  const out = [cab(t, s.tx.length && seletorMes(app)), demoAviso(app)];
+  const out = [cab(t, s.tx.length && seletorMes(app)), demoAviso(app), atalhos(app, novoTx)];
   const avisos = [], sm = F.summary(s, app.mes), p = R.portfolio(s.assets), av = R.evaluate(s.profile?.answers), tip = F.typical(s), falta = app.mes && F.missingCard(s, app.mes);
   if (sm.review) avisos.push([`${plural(sm.review, 'lançamento precisa', 'lançamentos precisam')} de revisão neste mês.`, 'Revisar', () => { app.filtro = '?'; app.ir('lancamentos'); }]);
   if (falta) avisos.push([`Há ${brl(falta)} de fatura de cartão paga, mas nenhuma fatura importada. Esses gastos não aparecem nos centros de custo.`, 'Importar fatura', () => app.ir('importar')]);
   for (const i of p.issuers.filter(i => i.fgc > R.FGC_LIMIT)) avisos.push([`${brl0(i.fgc)} em ${i.name}: acima dos R$ 250 mil cobertos pelo FGC por instituição.`, 'Ver carteira', () => app.ir('carteira')]);
+  avisos.unshift(...avisosContas(app));
   const lembrete = lembreteCopia(app); if (lembrete) avisos.push([lembrete, 'Fazer cópia', () => app.ir('conta')]);
   if (!s.tx.length) avisos.push(['Falta o extrato para calcular gastos e reserva.', 'Importar', () => app.ir('importar')]);
   if (!s.assets.length) avisos.push(['Falta a carteira para comparar com o perfil.', 'Adicionar', () => app.ir('carteira')]);
@@ -71,7 +73,7 @@ function lancamentos(app, t) {
   return [cab(t, seletorMes(app), h('button', { class: 'bt', onclick: () => novoTx(app) }, 'Incluir lançamento')), demoAviso(app), folha(null, h('div', { class: 'grade' },
     campo('Período', per), campo('Mostrar', h('select', { id: 'filtro', onchange: e => { app.filtro = e.target.value; desenha(); } }, h('option', { value: '' }, 'Tudo'), h('option', { value: '?', selected: app.filtro === '?' }, 'Para revisar'), opcoes(s, app.filtro))), campo('Buscar', h('input', { id: 'busca', type: 'search', value: busca, placeholder: 'Descrição ou conta', oninput: e => { busca = e.target.value; desenha(); } }))), corpo)].filter(Boolean);
 }
-const novoTx = app => janela('Incluir lançamento', h('div', { class: 'pilha' }, h('div', { class: 'grade' }, campo('Data', h('input', { type: 'date', name: 'date', required: true, value: hoje() })), campo('Tipo', escolha({ out: 'Saída', in: 'Entrada' }, 'out', { name: 'dir' }))), campo('Descrição', h('input', { name: 'desc', required: true, maxlength: 200 })), h('div', { class: 'grade' }, campo('Valor', h('input', { name: 'v', required: true, inputmode: 'decimal', placeholder: '0,00' })), campo('Centro de custo', h('select', { name: 'cat' }, opcoes(app.state, 'outros'))))), { ok: 'Incluir', onOk: f => {
+export const novoTx = (app, dir = 'out') => janela(dir === 'in' ? 'Incluir entrada' : 'Incluir lançamento', h('div', { class: 'pilha' }, h('div', { class: 'grade' }, campo('Data', h('input', { type: 'date', name: 'date', required: true, value: hoje() })), campo('Tipo', escolha({ out: 'Saída', in: 'Entrada' }, dir, { name: 'dir' }))), campo('Descrição', h('input', { name: 'desc', required: true, maxlength: 200 })), h('div', { class: 'grade' }, campo('Valor', h('input', { name: 'v', required: true, inputmode: 'decimal', placeholder: '0,00' })), campo('Centro de custo', h('select', { name: 'cat' }, opcoes(app.state, dir === 'in' ? RECEITA : 'outros'))))), { ok: 'Incluir', onOk: f => {
   const v = parseMoney(f.get('v')); if (!(v > 0)) throw new Error('Informe um valor maior que zero, como 45,90.');
   let cat = f.get('cat'); if (f.get('dir') === 'in' && cat === 'outros') cat = RECEITA;
   app.state.tx.push({ id: uid(), date: f.get('date'), desc: f.get('desc').trim(), amount: f.get('dir') === 'in' ? v : -v, cat, account: 'Manual', fitid: '', importId: '', review: false, manual: true }); app.mes = f.get('date').slice(0, 7); app.salvar(); toast('Lançamento incluído.');
@@ -91,10 +93,10 @@ function importar(app, t) {
   fila.dono = dono;
   if (fila.length) return [cab(t), fila[0].kind === 'mapear' ? mapear(app, fila[0]) : fila[0].kind === 'carteira' ? revisarCarteira(app, fila[0]) : revisarExtrato(app, fila[0])];
   const toque = matchMedia('(pointer: coarse)').matches; // celular: não há como arrastar arquivos
-  const inp = h('input', { type: 'file', id: 'arquivo', class: 'vh', multiple: true, accept: '.ofx,.csv,.txt,.xlsx,text/csv,text/plain,application/x-ofx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream', onchange: e => receber(app, [...e.target.files]) });
+  const inp = h('input', { type: 'file', id: 'arquivo', class: 'vh', multiple: true, accept: '.ofx,.qfx,.csv,.txt,.xlsx,.xls,.html,.htm,text/csv,text/html,application/vnd.ms-excel,text/plain,application/x-ofx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/octet-stream', onchange: e => receber(app, [...e.target.files]) });
   const z = h('div', { class: 'solta', ondragover: e => { e.preventDefault(); z.classList.add('sobre'); }, ondragleave: () => z.classList.remove('sobre'), ondrop: e => { e.preventDefault(); receber(app, [...e.dataTransfer.files]); } }, h('h2', null, toque ? 'Escolha os arquivos' : 'Solte os arquivos aqui'), h('p', { class: 'mudo' }, `Extrato ou fatura em OFX ou CSV, e carteira na planilha de Posição da B3. Até 10 MB cada.${toque ? ' Os arquivos baixados do banco costumam ficar na pasta Downloads.' : ''}`), h('button', { class: 'bt pri', onclick: () => inp.click() }, 'Escolher arquivos'), inp, h('p', { class: 'peq mudo' }, 'A leitura acontece neste aparelho. O arquivo original não é enviado nem guardado.'));
   return [cab(t), demoAviso(app), h('div', { class: 'pilha' }, app.params.erros?.map(e => h('p', { class: 'nota erro', role: 'alert' }, e)), z,
-    folha('Onde encontrar os arquivos', h('div', { class: 'estudo' }, [['Extrato do banco', 'No aplicativo ou internet banking, abra o extrato e procure exportar, compartilhar ou salvar como OFX. Se não houver, use CSV.'], ['Fatura do cartão', 'Exporte em CSV ou OFX. Sem ela, o app só enxerga o pagamento da fatura, não os gastos.'], ['Carteira de investimentos', 'Em investidor.b3.com.br, baixe o relatório de Posição em Excel. O que não está na B3 entra pela tela Carteira.']].map(([a, b]) => h('div', null, h('h3', null, a), h('p', { class: 'mudo' }, b))))),
+    folha('Onde encontrar os arquivos', h('div', { class: 'estudo' }, [['Extrato do banco', 'No aplicativo ou internet banking, abra o extrato e procure exportar, compartilhar ou salvar como OFX. Se não houver, use Excel (XLS ou XLSX) ou CSV. PDF ainda não é aceito.'], ['Fatura do cartão', 'Exporte em CSV ou OFX. Sem ela, o app só enxerga o pagamento da fatura, não os gastos.'], ['Carteira de investimentos', 'Em investidor.b3.com.br, baixe o relatório de Posição em Excel. O que não está na B3 entra pela tela Carteira.']].map(([a, b]) => h('div', null, h('h3', null, a), h('p', { class: 'mudo' }, b))))),
     s.imports.length > 0 && folha('Arquivos importados', h('div', { class: 'rola' }, h('table', null, h('thead', null, h('tr', null, ['Arquivo', 'Conta', 'Itens', ''].map((c, i) => h('th', { class: i > 1 ? 'num' : null }, c)))), h('tbody', null, [...s.imports].reverse().map(i => h('tr', null, h('td', { class: 'desc' }, i.file, h('small', null, new Date(i.at).toLocaleDateString('pt-BR'))), h('td', null, i.kind === 'carteira' ? 'Carteira' : i.account), h('td', { class: 'num' }, i.count), h('td', { class: 'num' }, i.kind === 'extrato' && h('button', { class: 'bt txt perigo', onclick: async () => { if (await confirmar('Desfazer importação', `Isso remove ${plural(s.tx.filter(x => x.importId === i.id).length, 'lançamento', 'lançamentos')} de ${i.file}.`, 'Desfazer importação')) { s.tx = s.tx.filter(x => x.importId !== i.id); s.imports = s.imports.filter(x => x !== i); app.salvar(); toast('Importação desfeita.'); } } }, 'Desfazer')))))))))].filter(Boolean);
 }
 const pular = app => h('button', { type: 'button', class: 'bt txt', onclick: () => { fila.shift(); app.tela(); } }, 'Descartar arquivo');
@@ -286,4 +288,4 @@ async function exemplo(app) {
   } catch { toast('Não consegui carregar o exemplo.', true); }
 }
 
-export const TELAS = { visao: ['Visão geral', visao], relatorio: ['Relatório', relatorio], lancamentos: ['Lançamentos', lancamentos], importar: ['Importar arquivos', importar], centros: ['Centros de custo', centros], carteira: ['Carteira', carteira], perfil: ['Perfil do investidor', perfil], conta: ['Segurança e dados', conta], ...PLANEJAR };
+export const TELAS = { visao: ['Visão geral', visao], relatorio: ['Relatório', relatorio], lancamentos: ['Lançamentos', lancamentos], importar: ['Importar arquivos', importar], centros: ['Centros de custo', centros], carteira: ['Carteira', carteira], perfil: ['Perfil do investidor', perfil], conta: ['Segurança e dados', conta], ...PLANEJAR, ...DIA };

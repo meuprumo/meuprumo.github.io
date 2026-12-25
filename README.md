@@ -32,10 +32,10 @@ Opcional. Cada pessoa pode guardar a cópia cifrada no próprio Google Drive. Pa
 
 | Dado | Formato |
 |---|---|
-| Extrato e fatura | OFX (1.x e 2.x); CSV de Nubank e Inter; outros CSV com indicação das colunas |
+| Extrato e fatura | OFX (1.x e 2.x); Excel XLSX; .xls salvo como página (comum em bancos); CSV de Nubank, Inter e outros bancos, com colunas reconhecidas sozinhas ou indicadas à mão |
 | Carteira | XLSX de Posição da B3; planilha modelo (`exemplos/carteira-modelo.csv`); cadastro manual |
 
-PDF ainda não é aceito. Os layouts vieram de documentação e projetos públicos; **nenhum arquivo real de banco ou da B3 foi testado**. Tudo em `exemplos/` é fictício.
+PDF e .xls no formato binário antigo ainda não são aceitos. Os layouts vieram de documentação e projetos públicos; **nenhum arquivo real de banco ou da B3 foi testado**. Tudo em `exemplos/` é fictício.
 
 ## Segurança
 

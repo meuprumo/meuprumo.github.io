@@ -1,12 +1,12 @@
 import { makeBackend } from './backend.js'; import { Session } from './session.js'; import { LOCK_MINUTES } from './config.js';
-import { h, svg, toast, campo, icone, prumo, janela, confirmar, some } from './ui.js'; import { TELAS } from './telas.js'; import { passoAPasso } from './planejar.js'; import * as Drive from './drive.js'; import { summary, months } from './finance.js';
+import { h, svg, toast, campo, icone, prumo, janela, confirmar, some } from './ui.js'; import { TELAS } from './telas.js'; import { passoAPasso } from './planejar.js'; import * as Drive from './drive.js'; import { pendentes } from './dia.js'; import { summary, months } from './finance.js';
 
 if (top !== self) { document.documentElement.replaceChildren(); throw new Error('O Prumo não abre dentro de outra página.'); }
 const root = document.getElementById('app'), backend = makeBackend();
 let s = null, status = '', timer, retry;
 export const app = { get state() { return s.state; }, get session() { return s; }, mes: '', filtro: '', periodo: '', params: {}, ir(t, p = {}) { app.params = p; if (location.hash === '#' + t) tela(); else location.hash = t; }, salvar() { s.save(); tela(); }, tela, sair };
 
-const GRUPOS = [['Acompanhar', [['visao', 'Visão geral', 'painel'], ['relatorio', 'Relatório', 'relatorio']]], ['Planejar', [['plano', 'Planejamento do mês', 'plano'], ['ferramentas', 'Ferramentas', 'ferramentas']]], ['Dinheiro', [['lancamentos', 'Lançamentos', 'lista'], ['importar', 'Importar arquivos', 'importar'], ['centros', 'Centros de custo', 'centros']]], ['Investimentos', [['carteira', 'Carteira', 'carteira'], ['perfil', 'Perfil do investidor', 'perfil']]], ['Conta e ajuda', [['conta', 'Segurança e dados', 'cadeado'], ['ajuda', 'Como usar', 'ajuda'], ['sobre', 'Sobre', 'sobre']]]];
+const GRUPOS = [['Acompanhar', [['visao', 'Visão geral', 'painel'], ['relatorio', 'Relatório', 'relatorio']]], ['Planejar', [['plano', 'Planejamento do mês', 'plano'], ['ferramentas', 'Ferramentas', 'ferramentas']]], ['Dinheiro', [['lancamentos', 'Lançamentos', 'lista'], ['contas', 'Contas a vencer', 'sino'], ['importar', 'Importar arquivos', 'importar'], ['centros', 'Centros de custo', 'centros']]], ['Investimentos', [['carteira', 'Carteira', 'carteira'], ['perfil', 'Perfil do investidor', 'perfil']]], ['Conta e ajuda', [['conta', 'Segurança e dados', 'cadeado'], ['ajuda', 'Como usar', 'ajuda'], ['sobre', 'Sobre', 'sobre']]]];
 
 /* ---------- Aparência: automático (segue o celular), claro ou escuro. Fica só neste aparelho. ---------- */
 const TEMAS = { auto: 'Automático', claro: 'Claro', escuro: 'Escuro' };
@@ -24,10 +24,10 @@ function tela() {
   some();
   let id = location.hash.slice(1); if (!TELAS[id]) id = 'visao';
   const ms = months(s.state); if (!ms.includes(app.mes)) app.mes = ms.at(-1) || '';
-  const rev = summary(s.state, '').review, focus = document.activeElement?.id, y = scrollY, same = root.dataset.tela === id;
+  const rev = summary(s.state, '').review, venc = pendentes(s.state).length, focus = document.activeElement?.id, y = scrollY, same = root.dataset.tela === id;
   const espaco = s.groups.length > 0 && h('label', { class: 'espaco' }, h('span', null, 'Finanças'), h('select', { id: 'espaco', value: s.active, onchange: e => trocaEspaco(e.target.value) }, h('option', { value: '' }, 'Pessoal'), s.groups.map(g => h('option', { value: g.id }, g.name))));
   const lado = h('nav', { class: 'lado', id: 'menu', 'aria-label': 'Menu principal' }, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Prumo'), espaco,
-    GRUPOS.map(([g, it]) => h('div', { class: 'grupo' }, h('h2', null, g), it.map(([k, n, ic]) => h('a', { href: '#' + k, 'aria-current': k === id && 'page', onclick: () => { app.params = {}; root.classList.remove('aberto'); if (k === id) tela(); } }, icone(ic), n, k === 'lancamentos' && rev > 0 && h('span', { class: 'selo', title: 'Lançamentos para revisar' }, rev, h('span', { class: 'vh' }, ' para revisar')))))),
+    GRUPOS.map(([g, it]) => h('div', { class: 'grupo' }, h('h2', null, g), it.map(([k, n, ic]) => h('a', { href: '#' + k, 'aria-current': k === id && 'page', onclick: () => { app.params = {}; root.classList.remove('aberto'); if (k === id) tela(); } }, icone(ic), n, k === 'lancamentos' && rev > 0 && h('span', { class: 'selo', title: 'Lançamentos para revisar' }, rev, h('span', { class: 'vh' }, ' para revisar')), k === 'contas' && venc > 0 && h('span', { class: 'selo', title: 'Contas atrasadas ou que vencem hoje' }, venc, h('span', { class: 'vh' }, ' contas para pagar')))))),
     h('footer', null, seletorTema(), h('span', null, s.email), h('span', { id: 'status' }, status), h('button', { onclick: () => sairPedido() }, backend.remote ? 'Sair' : 'Trancar')));
   const [titulo, fn] = TELAS[id], main = h('main', { tabindex: -1 }); main.append(...[fn(app, titulo)].flat());
   root.replaceChildren(h('div', { class: 'topo' }, h('div', { class: 'logo' }, h('img', { src: 'icon.svg', alt: '' }), 'Prumo'), s.active && h('span', { class: 'espaco-topo' }, s.spaceName), h('button', { 'aria-controls': 'menu', onclick: () => root.classList.toggle('aberto') }, 'Menu')), h('div', { class: 'veu', onclick: () => root.classList.remove('aberto') }), h('div', { class: 'casca' }, lado, main));

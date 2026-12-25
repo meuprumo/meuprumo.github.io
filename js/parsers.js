@@ -85,11 +85,12 @@ export function parseCSV(text) {
 }
 
 const COLS = {
-  date: /^(data|date|data (do )?lancamento|data (da )?(compra|transacao|movimentacao|mov)|dt\.?.*)$/,
-  desc: /^(descricao|historico|title|lancamento|estabelecimento|detalhes?|memo|description|titulo)$/,
-  amount: /^(valor|amount|valor \(r\$\)|valor \(em r\$\)|value|quantia)$/,
-  credit: /^(credito|entradas?|credito \(r\$\))$/, debit: /^(debito|saidas?|debito \(r\$\))$/,
-  balance: /^(saldo|balance|saldo \(r\$\))$/, id: /^(identificador|id|id da transacao)$/,
+  date: /^(data|date|dia|data (do |da )?(lancamento|lanc\.?|movimento|movimentacao|mov\.?|operacao|transacao|compra|contabil|efetiva)|data mov\.?|dt\.?.*)$/,
+  desc: /^(descricao|descricao do lancamento|historico|historico do lancamento|title|lancamento|estabelecimento|detalhes?|memo|description|titulo|complemento|favorecido|nome)$/,
+  amount: /^(valor|amount|valor \(r\$\)|valor \(em r\$\)|valor r\$|valor em r\$|valor do lancamento|valor lancamento|valor da transacao|value|quantia|montante)$/,
+  credit: /^(credito|creditos|entradas?|credito \(r\$\)|credito r\$|credito \(\+\)|valor credito|receitas?)$/, debit: /^(debito|debitos|saidas?|debito \(r\$\)|debito r\$|debito \(-\)|valor debito|despesas?)$/,
+  balance: /^(saldo|balance|saldo \(r\$\)|saldo r\$|saldo do dia|saldo apos lancamento)$/, id: /^(identificador|id|id da transacao|documento|n(o|º|°)? ?(do )?documento|doc\.?)$/,
+  sinal: /^(d\/c|c\/d|deb\/cred|cred\/deb|dc|natureza|sinal|tipo de lancamento|tipo de transacao|debito\/credito)$/,
 };
 export function guessColumns(rows) {
   for (let r = 0; r < Math.min(30, rows.length); r++) {
@@ -110,6 +111,7 @@ export function csvToStatement(rows, m) {
     let amount = m.amount !== undefined ? parseMoney(r[m.amount]) : null;
     if (m.amount === undefined) { const c = parseMoney(r[m.credit]), d = parseMoney(r[m.debit]); if (c !== null || d !== null) amount = Math.abs(c ?? 0) - Math.abs(d ?? 0); }
     if (!date || amount === null) { bad++; continue; }
+    if (m.sinal !== undefined && amount > 0 && /^(d\b|deb|saida|-)/.test(plain(r[m.sinal]))) amount = -amount;
     if (m.invert) amount = -amount;
     if (!amount) continue;
     tx.push({ date, amount, desc: (desc || 'Sem descrição').slice(0, 300), fitid: m.id !== undefined ? r[m.id] || '' : '' });
@@ -163,20 +165,44 @@ export function parsePortfolioCsv(rows) {
   return { kind: 'carteira', format: 'Planilha modelo', assets, noValue };
 }
 
+/** Linhas de uma tabela HTML (vários bancos salvam o extrato como .xls que, por dentro, é uma página). */
+export function htmlRows(text) {
+  const rows = [];
+  for (const tr of text.split(/<tr[\s>]/i).slice(1)) {
+    const cells = [...tr.split(/<\/tr>/i)[0].matchAll(/<t[dh][^>]*>([\s\S]*?)(?=<t[dh][\s>]|<\/t[dh]>|$)/gi)].map(m => unesc(m[1].replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]*>/g, '')).replace(/\s+/g, ' ').trim());
+    if (cells.some(Boolean)) rows.push(cells); if (rows.length > MAX_ROWS) throw new Error(`O arquivo passa de ${MAX_ROWS.toLocaleString('pt-BR')} linhas. Exporte um período menor.`);
+  }
+  return rows;
+}
+/** Extrato em linhas (CSV, planilha ou tabela): reconhece as colunas sozinho ou pede para indicar. */
+function linhasDeExtrato(rows, formato) {
+  if (rows.length < 2 || rows.every(r => r.length < 2)) return null;
+  const h = rows[0].map(plain);
+  if (h.some(c => c.startsWith('classe')) && h.some(c => c.startsWith('valor'))) return parsePortfolioCsv(rows);
+  const m = guessColumns(rows);
+  if (m && m.desc.length) { const r = csvToStatement(rows, m); r.format = formato; return r; }
+  return { kind: 'mapear', rows, guess: m };
+}
+
 /** Identifica o arquivo pelo conteúdo. Devolve uma lista de resultados a revisar. */
 export async function readFile(name, bytes) {
   if (!bytes.length) throw new Error('O arquivo está vazio.');
   if (bytes.length > MAX_BYTES) throw new Error('O arquivo passa de 10 MB. Exporte um período menor.');
   const sig = String.fromCharCode(...bytes.subarray(0, 4));
-  if (sig === '%PDF') throw new Error('PDF ainda não é aceito. No banco, exporte o extrato em OFX ou CSV.');
-  if (sig.startsWith('PK')) return [parseB3(await readXlsx(bytes))];
-  if (sig === '\xd0\xcf\x11\xe0') throw new Error('Planilha no formato antigo (.xls). Abra e salve como .xlsx ou .csv.');
+  if (sig === '%PDF') throw new Error('PDF ainda não é aceito. No app ou no site do banco, procure exportar o extrato em OFX, Excel (XLS ou XLSX) ou CSV.');
+  if (sig.startsWith('PK')) {
+    const sheets = await readXlsx(bytes);
+    try { return [parseB3(sheets)]; } catch { /* não é a Posição da B3: tenta como extrato */ }
+    const texto = sheets.map(sh => ({ ...sh, rows: sh.rows.map(r => r.map(c => typeof c === 'number' ? c : String(c ?? '').trim())) })).filter(sh => sh.rows.length > 1);
+    for (const sh of texto) { const m = guessColumns(sh.rows); if (m && m.desc.length) { const r = csvToStatement(sh.rows, m); r.format = 'Planilha'; return [r]; } }
+    if (texto.length) return [{ kind: 'mapear', rows: texto[0].rows, guess: guessColumns(texto[0].rows) }];
+    throw new Error('A planilha está vazia ou não tem um extrato que eu reconheça.');
+  }
+  if (sig === '\xd0\xcf\x11\xe0') throw new Error('Planilha no formato antigo do Excel (.xls). Abra no Google Planilhas ou no Excel e salve como .xlsx ou .csv.');
   const text = decodeText(bytes);
   if (/<OFX>/i.test(text)) return parseOFX(text);
-  const rows = parseCSV(text);
-  if (rows.length < 2 || rows.every(r => r.length < 2)) throw new Error('Não reconheci o arquivo. Use OFX, CSV ou a planilha Posição da B3.');
-  const h = rows[0].map(plain);
-  if (h.some(c => c.startsWith('classe')) && h.some(c => c.startsWith('valor'))) return [parsePortfolioCsv(rows)];
-  const m = guessColumns(rows);
-  return m && m.desc.length ? [csvToStatement(rows, m)] : [{ kind: 'mapear', rows, guess: m }];
+  if (/<table[\s>]/i.test(text)) { const r = linhasDeExtrato(htmlRows(text), 'Planilha'); if (r) return [r]; }
+  const r = linhasDeExtrato(parseCSV(text), 'CSV');
+  if (!r) throw new Error('Não reconheci o arquivo. Use OFX, CSV, Excel (XLSX) ou a planilha Posição da B3.');
+  return [r];
 }

@@ -346,8 +346,10 @@ function semanas(app) {
 /* ---------- Como usar ---------- */
 const AJUDA = [
   ['Primeiros passos', ['Importe o extrato do banco em Importar arquivos. Três meses já mostram um bom retrato.', 'Revise os lançamentos marcados em amarelo e corrija o centro de custo quando precisar. O app aprende com cada correção.', 'Escolha um método em Planejamento do mês para ter uma meta.']],
-  ['Importar extrato e fatura', ['Aceita OFX de qualquer banco e CSV do Nubank e do Inter. Outros CSV funcionam indicando as colunas.', 'Importe também a fatura do cartão. Sem ela, os gastos do cartão não aparecem nos centros de custo.', 'Importar o mesmo arquivo de novo não duplica lançamentos.']],
+  ['Importar extrato e fatura', ['Aceita OFX de qualquer banco, planilhas Excel (XLS e XLSX) e CSV. As colunas de data, descrição e valor são reconhecidas sozinhas; quando não forem, você indica quais são.', 'Importe também a fatura do cartão. Sem ela, os gastos do cartão não aparecem nos centros de custo.', 'Importar o mesmo arquivo de novo não duplica lançamentos.']],
   ['Lançamentos e centros de custo', ['Cada gasto cai num centro de custo, como Moradia ou Lazer. Você pode criar, renomear e excluir centros.', 'Receitas, transferências entre contas e aplicações ficam fora dos gastos.', 'Em Lançamentos, use a busca e o filtro de período para achar qualquer coisa.']],
+  ['Lançar falando e atalhos', ['Na Visão geral, toque em Falar e diga, por exemplo, "gastei 68 no mercado e recebi 1.275 de um freela". O app monta os lançamentos para você conferir.', 'Fale os valores em número. O reconhecimento de voz é do Chrome e passa o áudio pelo Google; se preferir, escreva a frase.', 'Os atalhos Entrada e Saída incluem um lançamento à mão.']],
+  ['Contas a vencer', ['Cadastre as contas do mês, como aluguel, luz e internet, com o dia do vencimento.', 'A Visão geral avisa quando uma conta vence hoje, está perto de vencer ou atrasou. Marque como paga quando pagar.', 'Toque em Lembrete na agenda para o Google Agenda avisar no celular todo mês, mesmo com o app fechado.']],
   ['Planejamento do mês', ['Escolha entre kakebo, 50/30/20, base zero, envelopes e seis potes. Os cartões mostram para quem cada um serve e quanto trabalho dá.', 'Toque em Como funciona para ver a ideia, um exemplo com os seus números e a história do método.', 'Trocar de método não apaga nada.']],
   ['Ferramentas', ['O simulador de dívidas compara a bola de neve com a avalanche.', 'O desafio das 52 semanas acompanha a sua reserva semana a semana.']],
   ['Carteira e perfil do investidor', ['Importe o relatório de Posição da B3 ou cadastre os investimentos à mão.', 'Responda as 9 perguntas do perfil para ver se a carteira está no prumo do seu perfil.', 'O Relatório junta tudo e pode ser salvo em PDF.']],
@@ -364,9 +366,9 @@ function ajuda(app, t) {
 /* ---------- Passo a passo do primeiro acesso ---------- */
 const TOUR = [
   ['Bem-vindo ao Prumo', 'O fio de prumo mostra se a parede está reta. O Prumo mostra se as suas finanças estão no rumo certo.', 'logo'],
-  ['Traga os seus dados', 'Importe o extrato e a fatura do cartão. Os gastos se separam sozinhos por centro de custo, e você corrige o que precisar.', 'importar'],
+  ['Traga os seus dados', 'Importe o extrato e a fatura do cartão, ou lance falando. Os gastos se separam sozinhos por centro de custo, e você corrige o que precisar.', 'importar'],
   ['Planeje o mês', 'Escolha um método, como o kakebo ou o 50/30/20, e acompanhe semana a semana quanto ainda cabe.', 'plano'],
-  ['Ferramentas', 'Simule a quitação das dívidas e acompanhe o desafio das 52 semanas.', 'ferramentas'],
+  ['Contas e ferramentas', 'Receba aviso das contas que vencem, simule a quitação das dívidas e acompanhe o desafio das 52 semanas.', 'sino'],
   ['Seus dados, só seus', 'Tudo é cifrado neste aparelho. Guarde a chave de recuperação e faça uma cópia de vez em quando.', 'cadeado'],
 ];
 const TOUR_KEY = 'prumo-passo-a-passo-1';

@@ -208,3 +208,12 @@ test('cópia do cofre para o Google Drive: abre com a senha ou com a chave de re
   await assert.rejects(C.openVaultCopy({ ...copia, id: 'u:outra@exemplo.com' }, { password: PW }), /não abre/);
   await assert.rejects(C.openVaultCopy({ app: 'x' }, { password: PW }), /não é uma cópia/);
 });
+test('outros formatos de extrato: Excel (XLSX), tabela HTML salva como .xls e coluna de débito/crédito', async () => {
+  const [x] = await P.readFile('e.xlsx', file('extrato-planilha-exemplo.xlsx'));
+  assert.equal(x.kind, 'extrato'); assert.equal(x.format, 'Planilha'); assert.deepEqual(x.tx.map(t => t.amount), [150000, -23590, -13815]); assert.equal(x.tx[0].date, '2026-11-23'); assert.equal(x.runningOk, true);
+  const html = '<html><body><table><tr><td colspan="3">Extrato</td></tr><tr><th>Data</th><th>Lançamento</th><th>Valor</th><th>D/C</th></tr><tr><td>02/12/2026</td><td>PADARIA &amp; CIA</td><td>12,50</td><td>D</td></tr><tr><td>03/12/2026</td><td>SALARIO</td><td>5.000,00</td><td>C</td></tr></table></body></html>';
+  const [h] = await P.readFile('e.xls', bytes(html)); assert.equal(h.kind, 'extrato'); assert.deepEqual(h.tx.map(t => [t.desc, t.amount]), [['PADARIA & CIA', -1250], ['SALARIO', 500000]]);
+  const [c] = await P.readFile('e.csv', bytes('Data Mov.;Histórico;Débito;Crédito\n05/12/2026;TARIFA;15,00;\n06/12/2026;PIX RECEBIDO;;200,00\n'));
+  assert.deepEqual(c.tx.map(t => t.amount), [-1500, 20000]);
+  await assert.rejects(P.readFile('e.pdf', bytes('%PDF-1.4 x')), /PDF ainda não/);
+});
